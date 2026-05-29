@@ -1,0 +1,16 @@
+node_modules
+dist
+.env
+.git
+.gitignore
+README.md
+docker-compose.yml
+Dockerfile
+.dockerignore
+.eslintrc.cjs
+.prettierrc
+postcss.config.js
+tailwind.config.js
+vite.config.js
+**/*.md
+**/*.log

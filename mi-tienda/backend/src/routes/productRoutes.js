@@ -1,0 +1,33 @@
+import { Router } from 'express';
+import {
+  getProducts,
+  getProductBySlug,
+  getProductById,
+  createProduct,
+  updateProduct,
+  deleteProduct,
+} from '../controllers/productController.js';
+import { authenticate, authorize } from '../middleware/authMiddleware.js';
+import { productValidations, productUpdateValidations } from '../utils/validators.js';
+
+const router = Router();
+
+// Obtener todos los productos (público)
+router.get('/', getProducts);
+
+// Obtener producto por slug (público)
+router.get('/slug/:slug', getProductBySlug);
+
+// Obtener producto por ID (público)
+router.get('/:id', getProductById);
+
+// Crear producto (admin)
+router.post('/', authenticate, authorize('ADMIN'), productValidations, createProduct);
+
+// Actualizar producto (admin)
+router.put('/:id', authenticate, authorize('ADMIN'), productUpdateValidations, updateProduct);
+
+// Eliminar producto (admin)
+router.delete('/:id', authenticate, authorize('ADMIN'), deleteProduct);
+
+export default router;

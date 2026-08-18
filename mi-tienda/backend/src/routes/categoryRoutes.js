@@ -18,12 +18,12 @@ router.get('/', getCategories);
 router.get('/slug/:slug', getCategoryBySlug);
 
 // Crear categoría (admin)
-router.post('/', authenticate, authorize('ADMIN'), categoryValidations, createCategory);
+router.post('/', authenticate, authorize('ADMINISTRADOR', 'SUPERADMIN'), categoryValidations, createCategory);
 
 // Actualizar categoría (admin)
-router.put('/:id', authenticate, authorize('ADMIN'), categoryValidations, updateCategory);
+router.put('/:id', authenticate, authorize('ADMINISTRADOR', 'SUPERADMIN'), categoryValidations, updateCategory);
 
 // Eliminar categoría (admin)
-router.delete('/:id', authenticate, authorize('ADMIN'), deleteCategory);
+router.delete('/:id', authenticate, authorize('ADMINISTRADOR', 'SUPERADMIN'), deleteCategory);
 
 export default router;

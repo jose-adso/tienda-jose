@@ -1,6 +1,6 @@
 'use client';
 
-import { useMemo, useState } from 'react';
+import { useMemo, useState, useEffect } from 'react';
 import { motion } from 'framer-motion';
 import { FiUser, FiPackage, FiMapPin, FiCreditCard, FiHeart, FiLogOut, FiEdit2, FiSave, FiX } from 'react-icons/fi';
 import { useAuth } from '../../context/AuthContext';
@@ -10,14 +10,26 @@ import { orderService } from '../../services/api';
 import Button from '../../components/ui/Button';
 import Input from '../../components/ui/Input';
 import { getImageUrl } from '../../utils/imageUrl';
+import { getRoleLabel, ROLES } from '../../utils/roles';
 import { ProductCardSkeleton, ProductGridSkeleton } from '../../components/ui/SkeletonLoader';
+import toast from 'react-hot-toast';
 
 const Profile = () => {
-  const { user, updateUser, logout } = useAuth();
+  const { user, updateUser, switchRole, refreshUser, logout } = useAuth();
   const { favorites, removeFavorite } = useFavorites();
   const [activeTab, setActiveTab] = useState('profile');
   const [editing, setEditing] = useState(false);
   const [favoriteFilter, setFavoriteFilter] = useState('');
+  const [selectedRole, setSelectedRole] = useState(user?.role || '');
+
+  useEffect(() => {
+    setSelectedRole(user?.role || '');
+  }, [user?.role]);
+
+  // Refrescar el perfil al montar para reflejar el rol actual en la base de datos
+  useEffect(() => {
+    refreshUser();
+  }, []);
   const [editForm, setEditForm] = useState({
     name: user?.name || '',
     email: user?.email || '',
@@ -36,6 +48,19 @@ const Profile = () => {
   const handleSaveProfile = () => {
     updateUser(editForm);
     setEditing(false);
+  };
+
+  const handleSwitchRole = async (e) => {
+    e.preventDefault();
+    if (!selectedRole) return;
+
+    const result = await switchRole(selectedRole);
+    if (result.success) {
+      toast.success(`Rol cambiado a ${getRoleLabel(selectedRole)}`);
+      window.location.reload();
+    } else {
+      toast.error(result.error);
+    }
   };
 
   const tabs = [
@@ -80,7 +105,7 @@ const Profile = () => {
                 <h2 className="text-xl font-semibold">{user?.name}</h2>
                 <p className="text-dark-600 dark:text-dark-400 text-sm">{user?.email}</p>
                 <span className="inline-block mt-2 px-3 py-1 bg-primary-100 dark:bg-primary-900/30 text-primary-800 dark:text-primary-200 text-sm rounded-full">
-                  {user?.role === 'ADMIN' ? 'Administrador' : 'Cliente'}
+                  {getRoleLabel(user?.role)}
                 </span>
               </div>
 
@@ -344,7 +369,35 @@ const Profile = () => {
 
             {/* Settings Tab */}
             {activeTab === 'settings' && (
-              <div className="space-y-6">
+             <div className="space-y-6">
+               {user?.role === 'SUPERADMIN' && (
+                 <div className="card p-6">
+                   <h2 className="text-xl font-semibold mb-4">Cambiar rol activo</h2>
+                   <p className="text-sm text-dark-600 dark:text-dark-400 mb-4">
+                     Cambia tu rol para explorar la aplicación con diferentes permisos.
+                   </p>
+                   <form onSubmit={handleSwitchRole} className="space-y-4 max-w-xs">
+                     <div>
+                       <label className="block text-sm font-medium text-dark-700 dark:text-dark-300 mb-1">
+                         Rol actual: {getRoleLabel(user?.role)}
+                       </label>
+                       <select
+                         value={selectedRole}
+                         onChange={(e) => setSelectedRole(e.target.value)}
+                         className="input w-full"
+                       >
+                         {ROLES.map((role) => (
+                           <option key={role} value={role}>
+                             {getRoleLabel(role)}
+                           </option>
+                         ))}
+                       </select>
+                     </div>
+                     <Button type="submit">Cambiar rol</Button>
+                   </form>
+                 </div>
+               )}
+
                 <div className="card p-6">
                   <h2 className="text-xl font-semibold mb-4">Cambiar Contraseña</h2>
                   <div className="space-y-4 max-w-md">

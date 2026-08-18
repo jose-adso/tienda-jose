@@ -3,6 +3,7 @@ import { generateToken, generateRefreshToken } from '../utils/jwt.js';
 import { logger } from '../utils/logger.js';
 import passport from 'passport';
 import { Strategy as GoogleStrategy } from 'passport-google-oauth20';
+import { ensureUserMembership } from '../utils/rbac.js';
 
 const getFrontendOrigin = () => {
   if (process.env.FRONTEND_URL) {
@@ -39,12 +40,13 @@ if (process.env.GOOGLE_CLIENT_ID && process.env.GOOGLE_CLIENT_SECRET) {
                 email: profile.emails[0].value,
                 name: profile.displayName,
                 avatar: profile.photos[0]?.value,
-                role: 'USER',
+                role: 'CLIENTE',
               },
             });
             logger.info(`Usuario creado con Google: ${user.email}`);
           }
 
+          await ensureUserMembership(user.id, user.role || 'CLIENTE');
           return done(null, user);
         } catch (error) {
           logger.error('Error en autenticación Google:', error);

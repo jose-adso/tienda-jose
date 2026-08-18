@@ -1,4 +1,4 @@
-// Prisma schema para e-commerce
+// Prisma schema para e-commerce con RBAC por empresa
 generator client {
   provider = "prisma-client-js"
 }
@@ -8,21 +8,89 @@ datasource db {
   url      = env("DATABASE_URL")
 }
 
-// Modelo deUsuario
 model User {
-  id        String   @id @default(cuid())
-  email     String   @unique
-  password  String
-  name      String
-  role      String   @default("USER") // USER, ADMIN
-  avatar    String?
-  orders    Order[]
+  id            String          @id @default(cuid())
+  email         String          @unique
+  password      String
+  name          String
+  role          String          @default("USER")
+  avatar        String?
+  companies     CompanyMember[]
+  orders        Order[]
   refreshTokens RefreshToken[]
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
+  createdAt     DateTime        @default(now())
+  updatedAt     DateTime        @updatedAt
 }
 
-// Modelo deCategoría
+model Company {
+  id          String          @id @default(cuid())
+  name        String
+  slug        String          @unique
+  description String?
+  logo        String?
+  isActive    Boolean         @default(true)
+  members     CompanyMember[]
+  roles       Role[]
+  createdAt   DateTime        @default(now())
+  updatedAt   DateTime        @updatedAt
+}
+
+model Role {
+  id          String          @id @default(cuid())
+  companyId   String
+  company     Company         @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  name        String
+  slug        String
+  description String?
+  isSystem    Boolean         @default(false)
+  permissions RolePermission[]
+  members     CompanyMember[]
+  createdAt   DateTime        @default(now())
+  updatedAt   DateTime        @updatedAt
+
+  @@unique([companyId, slug])
+  @@index([companyId])
+}
+
+model Permission {
+  id          String          @id @default(cuid())
+  key         String          @unique
+  description String?
+  roles       RolePermission[]
+  createdAt   DateTime        @default(now())
+  updatedAt   DateTime        @updatedAt
+}
+
+model RolePermission {
+  id           String     @id @default(cuid())
+  roleId       String
+  permissionId String
+  role         Role       @relation(fields: [roleId], references: [id], onDelete: Cascade)
+  permission   Permission @relation(fields: [permissionId], references: [id], onDelete: Cascade)
+  createdAt    DateTime   @default(now())
+
+  @@unique([roleId, permissionId])
+  @@index([permissionId])
+}
+
+model CompanyMember {
+  id        String   @id @default(cuid())
+  companyId String
+  userId    String
+  roleId    String
+  company   Company  @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  role      Role     @relation(fields: [roleId], references: [id], onDelete: Cascade)
+  isActive  Boolean  @default(true)
+  joinedAt  DateTime @default(now())
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([companyId, userId])
+  @@index([userId])
+  @@index([roleId])
+}
+
 model Category {
   id          String     @id @default(cuid())
   name        String     @unique
@@ -34,7 +102,6 @@ model Category {
   updatedAt   DateTime   @updatedAt
 }
 
-// Modelo de Producto
 model Product {
   id           String      @id @default(cuid())
   name         String
@@ -56,31 +123,29 @@ model Product {
   @@index([name])
 }
 
-// Modelo de Orden
 model Order {
-  id            String      @id @default(cuid())
-  orderNumber   String      @unique
-  userId        String
-  user          User        @relation(fields: [userId], references: [id], onDelete: Cascade)
-  status        String      @default("PENDING") // PENDING, PROCESSING, SHIPPED, DELIVERED, CANCELLED
-  total         Float
-  subtotal      Float
-  tax           Float
-  shipping      Float
+  id              String      @id @default(cuid())
+  orderNumber     String      @unique
+  userId          String
+  user            User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+  status          String      @default("PENDING")
+  total           Float
+  subtotal        Float
+  tax             Float
+  shipping        Float
   shippingAddress String
   billingAddress  String
-  paymentMethod  String
-  paymentStatus  String  @default("PENDING")
-  items         OrderItem[]
-  createdAt     DateTime   @default(now())
-  updatedAt     DateTime   @updatedAt
+  paymentMethod   String
+  paymentStatus   String      @default("PENDING")
+  items           OrderItem[]
+  createdAt       DateTime    @default(now())
+  updatedAt       DateTime    @updatedAt
 
   @@index([userId])
   @@index([orderNumber])
   @@index([status])
 }
 
-// Modelo de Item de Orden
 model OrderItem {
   id        String   @id @default(cuid())
   orderId   String
@@ -95,7 +160,6 @@ model OrderItem {
   @@index([productId])
 }
 
-// Modelo de Token de Refresh (para JWT)
 model RefreshToken {
   id        String   @id @default(cuid())
   token     String   @unique

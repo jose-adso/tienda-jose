@@ -5,6 +5,7 @@ import path from 'path';
 // https://vitejs.dev/config/
 export default defineConfig(({ mode }) => {
   const env = loadEnv(mode, process.cwd(), '');
+  const hmrHost = env.VITE_HMR_HOST?.trim() || '127.0.0.1';
 
   return {
     plugins: [react()],
@@ -24,19 +25,22 @@ export default defineConfig(({ mode }) => {
     server: {
       port: 5173,
       host: '0.0.0.0',
-      allowedHosts: true,
+      strictPort: true,
+      allowedHosts: 'all',
       hmr: {
-        host: env.VITE_HMR_HOST || 'localhost',
+        protocol: 'ws',
+        host: hmrHost,
+        port: 5173,
         clientPort: 5173,
       },
       proxy: {
         '/api': {
-          target: 'http://localhost:3000',
+          target: 'http://127.0.0.1:3000',
           changeOrigin: true,
           secure: false,
         },
         '/uploads': {
-          target: 'http://localhost:3000',
+          target: 'http://127.0.0.1:3000',
           changeOrigin: true,
           secure: false,
         },

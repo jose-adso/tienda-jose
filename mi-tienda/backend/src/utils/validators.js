@@ -34,9 +34,14 @@ export const registerValidations = [
 
 // Validaciones para login
 export const loginValidations = [
-  body('email')
-    .isEmail().normalizeEmail()
-    .withMessage('Email inválido'),
+  body(['identifier', 'email'])
+    .custom((value, { req }) => {
+      const identifier = req.body.identifier || req.body.email;
+      if (!identifier || !String(identifier).trim()) {
+        throw new Error('El usuario o email es requerido');
+      }
+      return true;
+    }),
   body('password')
     .notEmpty()
     .withMessage('La contraseña es requerida'),

@@ -2,6 +2,8 @@ import { verifyToken } from '../utils/jwt.js';
 import prisma from '../config/db.js';
 import { logger } from '../utils/logger.js';
 
+const normalizeRoleName = (value) => value?.toUpperCase().replace(/-/g, '_');
+
 // Middleware de autenticación
 export const authenticate = async (req, res, next) => {
   try {
@@ -14,11 +16,9 @@ export const authenticate = async (req, res, next) => {
       });
     }
 
-    const token = authHeader.substring(7); // Remover 'Bearer '
-
+    const token = authHeader.substring(7);
     const decoded = verifyToken(token);
 
-    // Verificar que el usuario existe
     const user = await prisma.user.findUnique({
       where: { id: decoded.id },
       select: {
@@ -27,6 +27,27 @@ export const authenticate = async (req, res, next) => {
         name: true,
         role: true,
         avatar: true,
+        companies: {
+          where: { isActive: true },
+          select: {
+            company: {
+              select: { id: true, name: true, slug: true },
+            },
+            role: {
+              select: {
+                id: true,
+                name: true,
+                permissions: {
+                  select: {
+                    permission: {
+                      select: { key: true },
+                    },
+                  },
+                },
+              },
+            },
+          },
+        },
       },
     });
 
@@ -37,7 +58,17 @@ export const authenticate = async (req, res, next) => {
       });
     }
 
-    req.user = user;
+    const permissions = new Set();
+    user.companies.forEach((member) => {
+      member.role?.permissions?.forEach((entry) => {
+        permissions.add(entry.permission.key);
+      });
+    });
+
+    req.user = {
+      ...user,
+      permissions: [...permissions],
+    };
     next();
   } catch (error) {
     logger.error('Error en autenticación:', error);
@@ -48,15 +79,44 @@ export const authenticate = async (req, res, next) => {
   }
 };
 
-// Middleware para autorización por roles
-export const authorize = (...roles) => {
+// Middleware para autorización por roles o permisos
+export const authorize = (...criteria) => {
   return (req, res, next) => {
-    if (!roles.includes(req.user.role)) {
+    const userRole = normalizeRoleName(req.user?.role);
+    const permissions = new Set(req.user?.permissions || []);
+    const hasAccess = criteria.some((criterion) => {
+      const normalizedCriterion = normalizeRoleName(criterion);
+      if (!normalizedCriterion) {
+        return permissions.has(criterion);
+      }
+
+      if (userRole === 'SUPERADMIN') {
+        return true;
+      }
+
+      return userRole === normalizedCriterion;
+    });
+
+    if (!hasAccess) {
       return res.status(403).json({
         success: false,
         message: 'No tienes permiso para realizar esta acción',
       });
     }
+
     next();
   };
+};
+
+export const authorizeRoleChange = (req, res, next) => {
+  const userRole = normalizeRoleName(req.user?.role);
+
+  if (userRole === 'SUPERADMIN' || userRole === 'ADMINISTRADOR') {
+    return next();
+  }
+
+  return res.status(403).json({
+    success: false,
+    message: 'No tienes permiso para cambiar roles',
+  });
 };

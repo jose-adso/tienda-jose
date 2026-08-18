@@ -10,22 +10,21 @@ import { authenticate, authorize } from '../middleware/authMiddleware.js';
 
 const router = Router();
 
-// Todas las rutas requieren autenticación y rol de admin
-router.use(authenticate, authorize('ADMIN'));
+router.use(authenticate);
 
 // Obtener todos los usuarios
-router.get('/', getUsers);
+router.get('/', authorize('ADMINISTRADOR', 'SUPERADMIN'), getUsers);
 
 // Obtener usuario por ID
-router.get('/:id', getUserById);
+router.get('/:id', authorize('ADMINISTRADOR', 'SUPERADMIN'), getUserById);
 
 // Actualizar usuario
-router.put('/:id', updateUser);
+router.put('/:id', authorize('ADMINISTRADOR', 'SUPERADMIN'), updateUser);
 
 // Eliminar usuario
-router.delete('/:id', deleteUser);
+router.delete('/:id', authorize('ADMINISTRADOR', 'SUPERADMIN'), deleteUser);
 
 // Actualizar rol de usuario
-router.patch('/:id/role', updateUserRole);
+router.patch('/:id/role', authorize('ADMINISTRADOR', 'SUPERADMIN'), updateUserRole);
 
 export default router;

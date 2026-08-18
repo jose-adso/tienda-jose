@@ -78,9 +78,10 @@ if (process.env.NODE_ENV !== 'test') {
 }
 
 // Rate limiting
+const isDevelopment = process.env.NODE_ENV === 'development' || process.env.NODE_ENV === 'local' || process.env.NODE_ENV === undefined;
 const limiter = rateLimit({
   windowMs: 15 * 60 * 1000, // 15 minutos
-  max: 100, // límite por IP
+  max: isDevelopment ? 1000 : 100, // límite por IP
   message: {
     success: false,
     message: 'Demasiadas solicitudes desde esta IP, por favor intente más tarde.',
@@ -94,7 +95,7 @@ app.use('/api', limiter);
 // Route for stricter rate limiting on auth endpoints
 const authLimiter = rateLimit({
   windowMs: 15 * 60 * 1000,
-  max: 5,
+  max: isDevelopment ? 200 : 5,
   message: {
     success: false,
     message: 'Demasiados intentos de autenticación, por favor intente más tarde.',

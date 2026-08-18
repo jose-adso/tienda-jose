@@ -28,7 +28,7 @@ router.post('/', orderValidations, createOrder);
 router.patch('/:id/cancel', cancelOrder);
 
 // Rutas para administradores
-router.get('/all', authenticate, authorize('ADMIN'), getAllOrders);
-router.patch('/:id/status', authenticate, authorize('ADMIN'), updateOrderStatus);
+router.get('/all', authenticate, authorize('ADMINISTRADOR', 'SUPERADMIN'), getAllOrders);
+router.patch('/:id/status', authenticate, authorize('ADMINISTRADOR', 'SUPERADMIN'), updateOrderStatus);
 
 export default router;

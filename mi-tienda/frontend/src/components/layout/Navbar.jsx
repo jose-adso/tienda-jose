@@ -19,9 +19,10 @@ import {
 import { useAuth } from '../../context/AuthContext';
 import { useCart } from '../../context/CartContext';
 import { useTheme } from '../../context/ThemeContext';
+import { isAdminRole, ROLES, getRoleLabel } from '../../utils/roles';
 
 const Navbar = ({ isCartOpen, setIsCartOpen }) => {
-  const { user, logout, isAuthenticated } = useAuth();
+  const { user, logout, switchRole, isAuthenticated } = useAuth();
   const { itemCount } = useCart();
   const { darkMode, toggleTheme } = useTheme();
   const navigate = useNavigate();
@@ -68,6 +69,13 @@ const Navbar = ({ isCartOpen, setIsCartOpen }) => {
     logout();
     navigate('/');
     setIsProfileOpen(false);
+  };
+
+  const handleRoleChange = async (e) => {
+    const role = e.target.value;
+    if (!role) return;
+    await switchRole(role);
+    window.location.reload();
   };
 
   const navLinks = [
@@ -238,21 +246,40 @@ const Navbar = ({ isCartOpen, setIsCartOpen }) => {
                          Mis Órdenes
                        </Link>
 
-                       {user?.role === 'ADMIN' && (
-                         <Link
-                           to="/admin/products"
-                           onClick={() => setIsProfileOpen(false)}
-                           className="flex items-center px-4 py-2 hover:bg-dark-100 dark:hover:bg-dark-800 transition-colors text-primary-600 dark:text-primary-400"
-                         >
-                           <FiSettings className="mr-3" />
-                           Administración
-                         </Link>
-                       )}
+                      {isAdminRole(user?.role) && (
+                        <Link
+                          to="/admin/products"
+                          onClick={() => setIsProfileOpen(false)}
+                          className="flex items-center px-4 py-2 hover:bg-dark-100 dark:hover:bg-dark-800 transition-colors text-primary-600 dark:text-primary-400"
+                        >
+                          <FiSettings className="mr-3" />
+                          Administración
+                        </Link>
+                      )}
 
-                       <button
-                         onClick={handleLogout}
-                         className="flex items-center w-full px-4 py-2 text-red-600 hover:bg-red-50 dark:hover:bg-red-900/20 transition-colors"
-                       >
+                      {user?.role === 'SUPERADMIN' && (
+                        <div className="px-4 py-2">
+                          <label className="block text-xs font-medium text-dark-600 dark:text-dark-400 mb-1">
+                            Cambiar rol activo
+                          </label>
+                          <select
+                            defaultValue={user?.role}
+                            onChange={handleRoleChange}
+                            className="input w-full text-sm"
+                          >
+                            {ROLES.map((role) => (
+                              <option key={role} value={role}>
+                                {getRoleLabel(role)}
+                              </option>
+                            ))}
+                          </select>
+                        </div>
+                      )}
+
+                      <button
+                        onClick={handleLogout}
+                        className="flex items-center w-full px-4 py-2 text-red-600 hover:bg-red-50 dark:hover:bg-red-900/20 transition-colors"
+                      >
                          <FiLogOut className="mr-3" />
                          Cerrar Sesión
                        </button>
@@ -348,16 +375,16 @@ const Navbar = ({ isCartOpen, setIsCartOpen }) => {
                       Carrito
                     </Link>
 
-                    {user?.role === 'ADMIN' && (
-                      <Link
-                        to="/admin/products"
-                        onClick={() => setIsMenuOpen(false)}
-                        className="flex items-center py-2 px-4 rounded-lg hover:bg-dark-100 dark:hover:bg-dark-800 transition-colors text-primary-600 dark:text-primary-400"
-                      >
-                        <FiSettings className="mr-3" />
-                        Administración
-                      </Link>
-                    )}
+                  {isAdminRole(user?.role) && (
+                        <Link
+                          to="/admin/products"
+                          onClick={() => setIsMenuOpen(false)}
+                          className="flex items-center py-2 px-4 rounded-lg hover:bg-dark-100 dark:hover:bg-dark-800 transition-colors text-primary-600 dark:text-primary-400"
+                        >
+                          <FiSettings className="mr-3" />
+                          Administración
+                        </Link>
+                      )}
 
                     <button
                       onClick={() => {

@@ -222,18 +222,20 @@ export const updateUserRole = async (req, res, next) => {
     const { id } = req.params;
     const { role } = req.body;
 
-    const validRoles = ['USER', 'ADMIN'];
-    if (!validRoles.includes(role)) {
+    const normalizedRole = role?.toUpperCase().replace(/-/g, '_');
+    const validRoles = ['SUPERADMIN', 'ADMINISTRADOR', 'VENDEDOR', 'USUARIO', 'CLIENTE'];
+    if (!validRoles.includes(normalizedRole)) {
       return res.status(400).json({
         success: false,
         message: 'Rol inválido',
       });
     }
 
-    // No permitir cambiar el rol del propio usuario si es el último admin
-    if (id === req.user.id && role === 'USER' && req.user.role === 'ADMIN') {
+    const isSuperAdmin = req.user?.role === 'SUPERADMIN';
+
+    if (id === req.user.id && normalizedRole === 'USUARIO' && ['ADMINISTRADOR', 'SUPERADMIN'].includes(req.user.role) && !isSuperAdmin) {
       const adminCount = await prisma.user.count({
-        where: { role: 'ADMIN' },
+        where: { role: { in: ['ADMINISTRADOR', 'SUPERADMIN'] } },
       });
 
       if (adminCount <= 1) {
@@ -244,9 +246,34 @@ export const updateUserRole = async (req, res, next) => {
       }
     }
 
+    const companyMember = await prisma.companyMember.findFirst({
+      where: { userId: id, isActive: true },
+    });
+
+    const targetUser = await prisma.user.findUnique({
+      where: { id },
+      select: { id: true, role: true },
+    });
+
+    if (companyMember) {
+      const roleRecord = await prisma.role.findFirst({
+        where: {
+          companyId: companyMember.companyId,
+          name: normalizedRole,
+        },
+      });
+
+      if (roleRecord) {
+        await prisma.companyMember.update({
+          where: { id: companyMember.id },
+          data: { roleId: roleRecord.id },
+        });
+      }
+    }
+
     const user = await prisma.user.update({
       where: { id },
-      data: { role },
+      data: { role: normalizedRole },
       select: {
         id: true,
         email: true,

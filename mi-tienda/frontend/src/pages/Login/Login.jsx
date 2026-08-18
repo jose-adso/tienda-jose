@@ -16,10 +16,11 @@ const Login = () => {
   const { login, loading } = useAuthActions();
 
   const [formData, setFormData] = useState({
-    email: '',
+    identifier: '',
     password: '',
   });
   const [showPassword, setShowPassword] = useState(false);
+  const [isSubmitting, setIsSubmitting] = useState(false);
 
   const from = location.state?.from?.pathname || '/';
 
@@ -55,9 +56,17 @@ const Login = () => {
 
   const handleSubmit = async (e) => {
     e.preventDefault();
-    const result = await login(formData.email, formData.password);
-    if (result.success) {
-      navigate(from, { replace: true });
+    if (isSubmitting || loading) return;
+
+    setIsSubmitting(true);
+
+    try {
+      const result = await login(formData.identifier, formData.password);
+      if (result.success) {
+        navigate(from, { replace: true });
+      }
+    } finally {
+      setIsSubmitting(false);
     }
   };
 
@@ -89,15 +98,15 @@ const Login = () => {
         <div className="card p-8">
           <form onSubmit={handleSubmit} className="space-y-5">
             <Input
-              label="Email"
-              type="email"
-              name="email"
-              value={formData.email}
+              label="Usuario o email"
+              type="text"
+              name="identifier"
+              value={formData.identifier}
               onChange={handleChange}
-              placeholder="tu@email.com"
-              icon={<FiMail />}
+              placeholder="joserojas o tu@email.com"
+              icon={<FiUser />}
               required
-              autoComplete="email"
+              autoComplete="username"
             />
 
             <Input
@@ -128,7 +137,8 @@ const Login = () => {
             <Button
               type="submit"
               fullWidth
-              isLoading={loading}
+              isLoading={loading || isSubmitting}
+              disabled={loading || isSubmitting}
               size="lg"
               icon={<FiArrowRight />}
             >

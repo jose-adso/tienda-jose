@@ -2,6 +2,7 @@
 
 import { Navigate, useLocation } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
+import { isAdminRole } from '../../utils/roles';
 
 const AdminRoute = ({ children }) => {
   const { user, isAuthenticated, loading } = useAuth();
@@ -19,7 +20,7 @@ const AdminRoute = ({ children }) => {
     return <Navigate to="/login" state={{ from: location }} replace />;
   }
 
-  if (user?.role !== 'ADMIN') {
+  if (!isAdminRole(user?.role)) {
     return (
       <div className="min-h-[60vh] flex items-center justify-center">
         <div className="text-center">

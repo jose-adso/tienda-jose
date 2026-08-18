@@ -2,7 +2,7 @@ import 'dotenv/config';
 import app from './app.js';
 import { logger } from './utils/logger.js';
 import prisma from './config/db.js';
-import bcrypt from 'bcryptjs';
+import { ensureDefaultRBAC } from './utils/rbac.js';
 
 const PORT = process.env.PORT || 3000;
 
@@ -53,32 +53,14 @@ const initializeDatabase = async () => {
       logger.info('Categorías iniciales creadas');
     }
 
-    // Crear usuario admin si no existe y las variables de entorno están definidas
     const adminEmail = process.env.ADMIN_EMAIL;
     const adminPassword = process.env.ADMIN_PASSWORD;
 
-    if (adminEmail && adminPassword) {
-      const adminCount = await prisma.user.count({
-        where: { role: 'ADMIN' },
-      });
-
-      if (adminCount === 0) {
-        logger.info('Creando usuario administrador...');
-
-        const hashedPassword = await bcrypt.hash(adminPassword, 12);
-
-        await prisma.user.create({
-          data: {
-            email: adminEmail,
-            password: hashedPassword,
-            name: 'Jose Rojas',
-            role: 'ADMIN',
-          },
-        });
-
-        logger.info('Usuario administrador creado exitosamente');
-      }
-    }
+    await ensureDefaultRBAC({
+      adminEmail,
+      adminPassword,
+      adminName: process.env.ADMIN_NAME || 'joserojas',
+    });
 
     logger.info('Inicialización completada');
   } catch (error) {

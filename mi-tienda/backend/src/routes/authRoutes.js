@@ -1,5 +1,5 @@
 import { Router } from 'express';
-import { register, login, refreshToken, logout, getProfile, updateProfile } from '../controllers/authController.js';
+import { register, login, refreshToken, logout, getProfile, updateProfile, switchRole } from '../controllers/authController.js';
 import { googleAuth, googleAuthCallback } from '../controllers/googleAuthController.js';
 import { authenticate } from '../middleware/authMiddleware.js';
 import { registerValidations, loginValidations } from '../utils/validators.js';
@@ -23,6 +23,9 @@ router.get('/profile', authenticate, getProfile);
 
 // Actualizar perfil (requiere autenticación)
 router.put('/profile', authenticate, updateProfile);
+
+// Cambiar rol activo del usuario autenticado (requiere autenticación)
+router.post('/switch-role', authenticate, switchRole);
 
 // Google OAuth
 router.get('/google', googleAuth);

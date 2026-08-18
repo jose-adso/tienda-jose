@@ -22,12 +22,12 @@ router.get('/slug/:slug', getProductBySlug);
 router.get('/:id', getProductById);
 
 // Crear producto (admin)
-router.post('/', authenticate, authorize('ADMIN'), productValidations, createProduct);
+router.post('/', authenticate, authorize('ADMINISTRADOR', 'SUPERADMIN'), productValidations, createProduct);
 
 // Actualizar producto (admin)
-router.put('/:id', authenticate, authorize('ADMIN'), productUpdateValidations, updateProduct);
+router.put('/:id', authenticate, authorize('ADMINISTRADOR', 'SUPERADMIN'), productUpdateValidations, updateProduct);
 
 // Eliminar producto (admin)
-router.delete('/:id', authenticate, authorize('ADMIN'), deleteProduct);
+router.delete('/:id', authenticate, authorize('ADMINISTRADOR', 'SUPERADMIN'), deleteProduct);
 
 export default router;

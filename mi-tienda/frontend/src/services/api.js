@@ -43,6 +43,7 @@ export const authService = {
   refreshToken: (refreshToken) => api.post('/auth/refresh-token', { refreshToken }),
   getProfile: () => api.get('/auth/profile'),
   updateProfile: (data) => api.put('/auth/profile', data),
+  switchRole: (role) => api.post('/auth/switch-role', { role }),
 };
 
 // Product Service

@@ -9,7 +9,7 @@ services:
     environment:
       POSTGRES_DB: ecommerce_db
       POSTGRES_USER: postgres
-      POSTGRES_PASSWORD: password123
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Define POSTGRES_PASSWORD en .env}
     ports:
       - '5432:5432'
     volumes:
@@ -41,8 +41,8 @@ services:
       - '5000:5000'
     environment:
       NODE_ENV: production
-      DATABASE_URL: postgresql://postgres:password123@postgres:5432/ecommerce_db
-      JWT_SECRET: your-super-secret-jwt-key-change-this-in-production
+      DATABASE_URL: postgresql://postgres:${POSTGRES_PASSWORD}@postgres:5432/ecommerce_db
+      JWT_SECRET: ${JWT_SECRET:?Define JWT_SECRET en .env}
       JWT_EXPIRE: 7d
       JWT_REFRESH_EXPIRE: 30d
       PORT: 5000

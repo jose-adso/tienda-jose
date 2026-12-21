@@ -69,3 +69,7 @@ ssl/
 *.crt
 
 /generated/prisma
+
+*.db
+*.db-journal
+.env

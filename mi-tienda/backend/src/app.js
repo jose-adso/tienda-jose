@@ -47,7 +47,7 @@ app.use('/uploads', express.static(path.join(__dirname, '../public/uploads'), {
 
 // Session middleware (necesario para Passport)
 app.use(session({
-  secret: process.env.JWT_SECRET || 'your-session-secret',
+  secret: process.env.SESSION_SECRET || process.env.JWT_SECRET,
   resave: false,
   saveUninitialized: false,
   cookie: {

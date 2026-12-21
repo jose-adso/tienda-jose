@@ -185,8 +185,7 @@ npm run db:seed
 ## 🔐 Cuentas por Defecto
 
 ### Admin
-- Email: `admin@tienda.com`
-- Password: `admin123`
+Se crea al iniciar el backend con las variables `ADMIN_EMAIL`, `ADMIN_PASSWORD` y `ADMIN_NAME` del archivo `.env`.
 
 ### Usuario Normal
 Puedes registrarte desde la interfaz.

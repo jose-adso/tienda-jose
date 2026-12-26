@@ -1,6 +1,5 @@
 import { verifyToken } from '../utils/jwt.js';
 import prisma from '../config/db.js';
-import { logger } from '../utils/logger.js';
 
 const normalizeRoleName = (value) => value?.toUpperCase().replace(/-/g, '_');
 
@@ -16,8 +15,19 @@ export const authenticate = async (req, res, next) => {
       });
     }
 
-    const token = authHeader.substring(7);
-    const decoded = verifyToken(token);
+    let decoded;
+    try {
+      decoded = verifyToken(authHeader.substring(7));
+    } catch {
+      decoded = null;
+    }
+
+    if (!decoded || decoded.type === 'refresh') {
+      return res.status(401).json({
+        success: false,
+        message: 'Token inválido o expirado',
+      });
+    }
 
     const user = await prisma.user.findUnique({
       where: { id: decoded.id },
@@ -71,11 +81,7 @@ export const authenticate = async (req, res, next) => {
     };
     next();
   } catch (error) {
-    logger.error('Error en autenticación:', error);
-    return res.status(401).json({
-      success: false,
-      message: 'Token inválido o expirado',
-    });
+    next(error);
   }
 };
 

@@ -1,22 +1,18 @@
 import React from 'react';
 import ReactDOM from 'react-dom/client';
 import { BrowserRouter } from 'react-router-dom';
+import { MotionConfig } from 'framer-motion';
 import { Toaster } from 'react-hot-toast';
 import App from './App.jsx';
 import './styles/tailwind.css';
-import './styles/global.css';
 import { AuthProvider } from './context/AuthContext.jsx';
 import { CartProvider } from './context/CartContext.jsx';
 import { FavoritesProvider } from './context/FavoritesContext.jsx';
 import { ThemeProvider } from './context/ThemeContext.jsx';
 
 ReactDOM.createRoot(document.getElementById('root')).render(
-    <BrowserRouter
-      future={{
-        v7_startTransition: true,
-        v7_relativeSplatPath: true,
-      }}
-    >
+  <MotionConfig reducedMotion="user">
+    <BrowserRouter>
       <ThemeProvider>
         <AuthProvider>
           <CartProvider>
@@ -24,18 +20,17 @@ ReactDOM.createRoot(document.getElementById('root')).render(
                 <App />
             </FavoritesProvider>
             <Toaster
-              position="top-right"
+              position="bottom-center"
               toastOptions={{
                 duration: 4000,
                 style: {
-                  background: '#333',
+                  background: '#151a17',
                   color: '#fff',
                   borderRadius: '0.5rem',
-                  padding: '1rem',
                 },
                 success: {
                   iconTheme: {
-                    primary: '#22c55e',
+                    primary: '#35a172',
                     secondary: '#fff',
                   },
                 },
@@ -51,4 +46,5 @@ ReactDOM.createRoot(document.getElementById('root')).render(
         </AuthProvider>
       </ThemeProvider>
     </BrowserRouter>
+  </MotionConfig>
 );

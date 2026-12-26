@@ -8,27 +8,29 @@ import {
   updateOrderStatus,
 } from '../controllers/orderController.js';
 import { authenticate, authorize } from '../middleware/authMiddleware.js';
-import { orderValidations } from '../utils/validators.js';
+import { orderValidations, validate } from '../utils/validators.js';
 
 const router = Router();
 
-// Rutas para usuarios
+// Todas las rutas requieren autenticación
 router.use(authenticate);
 
 // Obtener mis órdenes
 router.get('/my-orders', getMyOrders);
 
+// Todas las órdenes (admin). Debe ir antes de /:id
+router.get('/all', authorize('ADMINISTRADOR', 'SUPERADMIN'), getAllOrders);
+
 // Obtener una orden por ID (solo mis órdenes)
 router.get('/:id', getOrderById);
 
 // Crear orden
-router.post('/', orderValidations, createOrder);
+router.post('/', orderValidations, validate, createOrder);
 
 // Cancelar orden
 router.patch('/:id/cancel', cancelOrder);
 
-// Rutas para administradores
-router.get('/all', authenticate, authorize('ADMINISTRADOR', 'SUPERADMIN'), getAllOrders);
-router.patch('/:id/status', authenticate, authorize('ADMINISTRADOR', 'SUPERADMIN'), updateOrderStatus);
+// Actualizar estado (admin)
+router.patch('/:id/status', authorize('ADMINISTRADOR', 'SUPERADMIN'), updateOrderStatus);
 
 export default router;

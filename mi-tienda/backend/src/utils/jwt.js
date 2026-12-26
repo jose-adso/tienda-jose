@@ -1,24 +1,11 @@
+import crypto from 'crypto';
 import jwt from 'jsonwebtoken';
-import { logger } from './logger.js';
 
-export const generateToken = (payload, expiresIn = process.env.JWT_EXPIRE || '7d') => {
-  try {
-    return jwt.sign(payload, process.env.JWT_SECRET, { expiresIn });
-  } catch (error) {
-    logger.error('Error generating token:', error);
-    throw new Error('Token generation failed');
-  }
-};
+export const generateToken = (payload, expiresIn = process.env.JWT_EXPIRE || '15m') =>
+  jwt.sign(payload, process.env.JWT_SECRET, { expiresIn });
 
-export const verifyToken = (token) => {
-  try {
-    return jwt.verify(token, process.env.JWT_SECRET);
-  } catch (error) {
-    logger.error('Error verifying token:', error);
-    throw new Error('Invalid token');
-  }
-};
+export const verifyToken = (token) => jwt.verify(token, process.env.JWT_SECRET, { algorithms: ['HS256'] });
 
-export const generateRefreshToken = (payload) => {
-  return generateToken(payload, process.env.JWT_REFRESH_EXPIRE || '30d');
-};
+// `type` impide usarlo como access token; `jti` evita dos tokens idénticos en el mismo segundo
+export const generateRefreshToken = (payload) =>
+  generateToken({ ...payload, type: 'refresh', jti: crypto.randomUUID() }, process.env.JWT_REFRESH_EXPIRE || '30d');

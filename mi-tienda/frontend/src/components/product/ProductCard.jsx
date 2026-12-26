@@ -1,128 +1,73 @@
-'use client';
-
 import { Link } from 'react-router-dom';
-import { motion } from 'framer-motion';
-import { FiShoppingCart, FiHeart, FiEye } from 'react-icons/fi';
+import { FiHeart, FiShoppingBag } from 'react-icons/fi';
+import toast from 'react-hot-toast';
 import { useCart } from '../../context/CartContext';
-import { useAuth } from '../../context/AuthContext';
+import { useFavorites } from '../../context/FavoritesContext';
 import { getImageUrl } from '../../utils/imageUrl';
+import { formatPrice, getDiscount } from '../../utils/pricing';
 
-const ProductCard = ({ product, index = 0 }) => {
+const ProductCard = ({ product }) => {
   const { addItem } = useCart();
-  const { isAuthenticated } = useAuth();
+  const { isFavorite, toggleFavorite } = useFavorites();
+  const favorite = isFavorite(product.id);
+  const discount = getDiscount(product);
+  const soldOut = product.stock === 0;
 
-  const handleAddToCart = (e) => {
-    e.preventDefault();
-    e.stopPropagation();
-    addItem(product, 1);
+  const handleAddToCart = () => {
+    if (addItem(product, 1)) toast.success(`${product.name} agregado al carrito`);
+    else toast.error('Ya tienes en el carrito todas las unidades disponibles');
   };
 
-  const discount = product.comparePrice
-    ? Math.round(((product.comparePrice - product.price) / product.comparePrice) * 100)
-    : 0;
-
+  // Los botones van fuera del enlace: anidarlos no es HTML válido y rompe el teclado
   return (
-    <motion.div
-      initial={{ opacity: 0, y: 20 }}
-      animate={{ opacity: 1, y: 0 }}
-      transition={{ delay: index * 0.05, duration: 0.3 }}
-    >
-      <Link
-        to={`/product/${product.slug}`}
-        className="group block card overflow-hidden"
-      >
-         {/* Image Container */}
-         <div className="relative aspect-square overflow-hidden bg-dark-100 dark:bg-dark-800">
-           {Array.isArray(product.images) && product.images.length > 0 ? (
-             <img
-               src={getImageUrl(product.images[0])}
-               alt={product.name}
-               className="w-full h-full object-cover transform transition-transform duration-500 group-hover:scale-110"
-               loading="lazy"
-             />
-           ) : (
-             <div className="w-full h-full flex items-center justify-center">
-               <span className="text-dark-400">Sin imagen</span>
-             </div>
-           )}
-
-          {/* Badges */}
-          <div className="absolute top-3 left-3 flex flex-col gap-2">
-            {discount > 0 && (
-              <span className="px-2 py-1 bg-red-500 text-white text-xs font-bold rounded">
-                -{discount}%
-              </span>
-            )}
-            {product.stock === 0 && (
-              <span className="px-2 py-1 bg-dark-800 text-white text-xs font-bold rounded">
-                Agotado
-              </span>
-            )}
-            {product.stock > 0 && product.stock <= 5 && (
-              <span className="px-2 py-1 bg-orange-500 text-white text-xs font-bold rounded">
-                Pocas unidades
-              </span>
-            )}
-          </div>
-
-          {/* Actions */}
-          <div className="absolute top-3 right-3 flex flex-col gap-2 opacity-0 group-hover:opacity-100 transition-opacity duration-300">
-            <button
-              onClick={(e) => {
-                e.preventDefault();
-                e.stopPropagation();
-              }}
-              className="p-2 bg-white dark:bg-dark-900 rounded-full shadow-lg hover:bg-primary-50 dark:hover:bg-primary-900 transition-colors"
-            >
-              <FiHeart size={16} />
-            </button>
-            <button
-              onClick={handleAddToCart}
-              className="p-2 bg-white dark:bg-dark-900 rounded-full shadow-lg hover:bg-primary-50 dark:hover:bg-primary-900 transition-colors"
-              disabled={product.stock === 0}
-            >
-              <FiShoppingCart size={16} />
-            </button>
-          </div>
-
-          {/* Quick View Overlay */}
-          <div className="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 transition-opacity duration-300 flex items-center justify-center">
-            <motion.div
-              initial={{ scale: 0.8, opacity: 0 }}
-              whileHover={{ scale: 1.05 }}
-              className="flex items-center gap-3 bg-white dark:bg-dark-900 px-6 py-3 rounded-full shadow-lg"
-            >
-              <FiEye size={18} />
-              <span className="font-medium">Vista Rápida</span>
-            </motion.div>
-          </div>
+    <article className="group relative">
+      <Link to={`/product/${product.slug}`} className="block rounded-lg">
+        <div className="relative aspect-[4/5] overflow-hidden rounded-lg bg-dark-100 dark:bg-dark-900">
+          <img
+            src={getImageUrl(product.images?.[0])}
+            alt=""
+            loading="lazy"
+            className={`w-full h-full object-cover transition-transform duration-500 motion-safe:group-hover:scale-[1.03] ${soldOut ? 'opacity-50 grayscale' : ''}`}
+          />
+          {discount > 0 && !soldOut && <span className="price-tag absolute top-3 left-3">-{discount}%</span>}
+          {soldOut && <span className="absolute top-3 left-3 px-2.5 py-1 rounded-md bg-dark-900 text-white text-sm font-semibold">Agotado</span>}
         </div>
 
-        {/* Info */}
-        <div className="p-4 space-y-2">
-          {product.category && (
-            <p className="text-xs font-medium text-primary-600 dark:text-primary-400 uppercase tracking-wider">
-              {product.category.name}
+        <div className="pt-3 pr-12">
+          <h3 className="font-semibold leading-snug line-clamp-2 group-hover:underline underline-offset-4">{product.name}</h3>
+          <p className="mt-1 flex flex-wrap items-baseline gap-x-2 tabular-nums">
+            <span className="font-bold">{formatPrice(product.price)}</span>
+            {discount > 0 && (
+              <span className="text-sm muted">
+                <span className="sr-only">Antes </span>
+                <s>{formatPrice(product.comparePrice)}</s>
+              </span>
+            )}
+          </p>
+          {product.stock > 0 && product.stock <= 5 && (
+            <p className="mt-1 text-sm font-medium text-accent-700 dark:text-accent-400">
+              {product.stock === 1 ? 'Queda 1' : `Quedan ${product.stock}`}
             </p>
           )}
-
-          <h3 className="font-semibold text-dark-900 dark:text-white line-clamp-2 group-hover:text-primary-600 dark:group-hover:text-primary-400 transition-colors">
-            {product.name}
-          </h3>
-
-          <div className="flex items-center gap-2">
-            <span className="text-lg font-bold text-primary-600 dark:text-primary-400">
-              ${product.price.toLocaleString('es-MX', { minimumFractionDigits: 2 })}
-            </span>
-            {product.comparePrice && (
-              <span className="text-sm text-dark-500 line-through">
-                ${product.comparePrice.toLocaleString('es-MX', { minimumFractionDigits: 2 })}
-              </span>
-            )}
-          </div>
         </div>
       </Link>
-    </motion.div>
+
+      <button
+        type="button"
+        onClick={() => toggleFavorite(product)}
+        aria-pressed={favorite}
+        aria-label={`Guardar ${product.name} en favoritos`}
+        className="absolute top-2 right-2 btn-icon !rounded-full bg-white/90 dark:bg-dark-950/80"
+      >
+        <FiHeart size={18} className={favorite ? 'fill-red-500 text-red-500' : ''} />
+      </button>
+
+      {!soldOut && (
+        <button type="button" onClick={handleAddToCart} aria-label={`Agregar ${product.name} al carrito`} className="absolute bottom-0 right-0 btn-icon self-end">
+          <FiShoppingBag size={20} />
+        </button>
+      )}
+    </article>
   );
 };
 

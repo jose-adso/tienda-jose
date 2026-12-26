@@ -25,7 +25,7 @@ const Modal = ({ isOpen, onClose, title, children, size = 'md' }) => {
           leaveFrom="opacity-100"
           leaveTo="opacity-0"
         >
-          <div className="fixed inset-0 bg-black/60 backdrop-blur-sm" />
+          <div className="fixed inset-0 bg-dark-950/50" />
         </Transition.Child>
 
         <div className="fixed inset-0 overflow-y-auto">
@@ -40,19 +40,20 @@ const Modal = ({ isOpen, onClose, title, children, size = 'md' }) => {
               leaveTo="opacity-0 scale-95"
             >
               <Dialog.Panel
-                className={`w-full ${sizes[size]} transform overflow-hidden rounded-2xl bg-white dark:bg-dark-900 p-6 text-left align-middle shadow-2xl transition-all`}
+                className={`w-full ${sizes[size]} transform overflow-hidden rounded-xl bg-white dark:bg-dark-900 p-6 text-left align-middle shadow-2xl transition-all`}
               >
                 {/* Header */}
                 <div className="flex items-center justify-between mb-4">
                   <Dialog.Title
                     as="h3"
-                    className="text-xl font-semibold leading-6 text-dark-900 dark:text-white"
+                    className="heading-3"
                   >
                     {title}
                   </Dialog.Title>
                   <button
                     type="button"
-                    className="rounded-lg p-1 hover:bg-dark-100 dark:hover:bg-dark-800 transition-colors"
+                    className="btn-icon"
+                    aria-label="Cerrar"
                     onClick={onClose}
                   >
                     <FiX size={20} />

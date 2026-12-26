@@ -1,6 +1,6 @@
 import prisma from '../config/db.js';
 import { logger } from '../utils/logger.js';
-import { validationResult } from 'express-validator';
+import { formatProduct } from '../utils/query.js';
 
 // Obtener todas las categorías
 export const getCategories = async (req, res, next) => {
@@ -60,7 +60,7 @@ export const getCategoryBySlug = async (req, res, next) => {
 
     res.status(200).json({
       success: true,
-      data: { category },
+      data: { category: { ...category, products: category.products.map(formatProduct) } },
     });
   } catch (error) {
     logger.error('Error obteniendo categoría:', error);
@@ -71,15 +71,6 @@ export const getCategoryBySlug = async (req, res, next) => {
 // Crear categoría (solo admin)
 export const createCategory = async (req, res, next) => {
   try {
-    const errors = validationResult(req);
-    if (!errors.isEmpty()) {
-      return res.status(400).json({
-        success: false,
-        message: 'Datos inválidos',
-        errors: errors.array(),
-      });
-    }
-
     const { name, slug, description, image } = req.body;
 
     // Verificar si ya existe

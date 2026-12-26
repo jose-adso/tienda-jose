@@ -1,5 +1,7 @@
 import prisma from '../config/db.js';
-import { generateToken, generateRefreshToken } from '../utils/jwt.js';
+import crypto from 'crypto';
+import { hashPassword } from '../utils/hash.js';
+import { issueTokens } from '../utils/session.js';
 import { logger } from '../utils/logger.js';
 import passport from 'passport';
 import { Strategy as GoogleStrategy } from 'passport-google-oauth20';
@@ -18,28 +20,34 @@ const getFrontendOrigin = () => {
 };
 
 // Configurar Passport Google Strategy
-if (process.env.GOOGLE_CLIENT_ID && process.env.GOOGLE_CLIENT_SECRET) {
+const isGoogleConfigured = Boolean(process.env.GOOGLE_CLIENT_ID && process.env.GOOGLE_CLIENT_SECRET);
+
+if (isGoogleConfigured) {
   passport.use(
     new GoogleStrategy(
       {
         clientID: process.env.GOOGLE_CLIENT_ID,
         clientSecret: process.env.GOOGLE_CLIENT_SECRET,
         callbackURL: process.env.GOOGLE_REDIRECT_URL,
+        state: true, // evita CSRF en el inicio de sesión
       },
       async (accessToken, refreshToken, profile, done) => {
         try {
-          // Buscar usuario por email de Google
+          const email = profile.emails[0].value.toLowerCase();
+
           let user = await prisma.user.findUnique({
-            where: { email: profile.emails[0].value },
+            where: { email },
           });
 
           if (!user) {
             // Crear usuario si no existe
             user = await prisma.user.create({
               data: {
-                email: profile.emails[0].value,
+                email,
+                // Cuenta sin contraseña propia: se guarda una aleatoria inutilizable
+                password: await hashPassword(crypto.randomBytes(32).toString('hex')),
                 name: profile.displayName,
-                avatar: profile.photos[0]?.value,
+                avatar: profile.photos?.[0]?.value,
                 role: 'CLIENTE',
               },
             });
@@ -56,36 +64,20 @@ if (process.env.GOOGLE_CLIENT_ID && process.env.GOOGLE_CLIENT_SECRET) {
     )
   );
 
-  passport.serializeUser((user, done) => {
-    done(null, user.id);
-  });
-
-  passport.deserializeUser(async (id, done) => {
-    try {
-      const user = await prisma.user.findUnique({
-        where: { id },
-        select: {
-          id: true,
-          email: true,
-          name: true,
-          role: true,
-          avatar: true,
-        },
-      });
-      done(null, user);
-    } catch (error) {
-      done(error, null);
-    }
-  });
 }
 
+const redirectNotConfigured = (res) => res.redirect(`${getFrontendOrigin()}/login?error=google_not_configured`);
+
 // Iniciar autenticación con Google
-export const googleAuth = passport.authenticate('google', {
-  scope: ['profile', 'email'],
-});
+export const googleAuth = (req, res, next) => {
+  if (!isGoogleConfigured) return redirectNotConfigured(res);
+  passport.authenticate('google', { scope: ['profile', 'email'], session: false })(req, res, next);
+};
+
 
 // Callback de Google
 export const googleAuthCallback = (req, res, next) => {
+  if (!isGoogleConfigured) return redirectNotConfigured(res);
   passport.authenticate('google', { session: false }, async (err, user) => {
     if (err || !user) {
       logger.error('Error en callback de Google:', err);
@@ -93,28 +85,17 @@ export const googleAuthCallback = (req, res, next) => {
     }
 
     try {
-      // Generar tokens JWT
-      const accessToken = generateToken({ id: user.id, email: user.email, role: user.role });
-      const refreshToken = generateRefreshToken({ id: user.id });
-
-      // Guardar refresh token
-      await prisma.refreshToken.create({
-        data: {
-          token: refreshToken,
-          userId: user.id,
-          expiresAt: new Date(Date.now() + 30 * 24 * 60 * 60 * 1000),
-        },
-      });
+      const { accessToken, refreshToken } = await issueTokens(user);
 
       logger.info(`Usuario autenticado con Google: ${user.email}`);
 
-      // Redirigir al frontend con los tokens
+      // En el fragmento (#) los tokens no llegan a logs de servidores ni a la cabecera Referer
       res.redirect(
-        `${getFrontendOrigin()}/login?success=true&token=${accessToken}&refreshToken=${refreshToken}`
+        `${getFrontendOrigin()}/login#token=${accessToken}&refreshToken=${refreshToken}`
       );
     } catch (error) {
       logger.error('Error generando tokens para Google auth:', error);
-      res.redirect(`${process.env.CORS_ORIGIN}/login?error=token_generation_failed`);
+      res.redirect(`${getFrontendOrigin()}/login?error=token_generation_failed`);
     }
   })(req, res, next);
 };

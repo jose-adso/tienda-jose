@@ -7,7 +7,7 @@ import { getApiBaseUrl } from './apiConfig';
 
 export const getImageUrl = (imagePath) => {
   if (!imagePath) {
-    return '/placeholder.jpg';
+    return '/placeholder.svg';
   }
 
   // Si ya es una URL completa (comienza con http), devolverla tal cual

@@ -6,13 +6,11 @@ export const errorHandler = (err, req, res, next) => {
     stack: err.stack,
     path: req.path,
     method: req.method,
-    body: req.body,
-    query: req.query,
   });
 
   // Errores de validación de Prisma
   if (err.code === 'P2002') {
-    const field = err.meta?.target?.[0] || 'Campo';
+    const field = err.meta?.target?.[0] || 'campo';
     return res.status(409).json({
       success: false,
       message: `Ya existe un registro con este ${field}`,
@@ -26,6 +24,22 @@ export const errorHandler = (err, req, res, next) => {
       success: false,
       message: 'Recurso no encontrado',
       error: 'RECORD_NOT_FOUND',
+    });
+  }
+
+  // Registro referenciado por otros (p. ej. un producto con pedidos)
+  if (err.code === 'P2003') {
+    return res.status(409).json({
+      success: false,
+      message: 'No se puede eliminar: hay pedidos u otros registros que lo usan',
+      error: 'FOREIGN_KEY_CONSTRAINT_FAILED',
+    });
+  }
+
+  if (err.name === 'MulterError') {
+    return res.status(400).json({
+      success: false,
+      message: err.code === 'LIMIT_FILE_SIZE' ? 'Cada imagen debe pesar menos de 5 MB' : 'Subida de archivos inválida',
     });
   }
 

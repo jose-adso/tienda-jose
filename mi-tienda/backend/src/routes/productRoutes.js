@@ -8,7 +8,7 @@ import {
   deleteProduct,
 } from '../controllers/productController.js';
 import { authenticate, authorize } from '../middleware/authMiddleware.js';
-import { productValidations, productUpdateValidations } from '../utils/validators.js';
+import { validate, productValidations, productUpdateValidations } from '../utils/validators.js';
 
 const router = Router();
 
@@ -22,10 +22,10 @@ router.get('/slug/:slug', getProductBySlug);
 router.get('/:id', getProductById);
 
 // Crear producto (admin)
-router.post('/', authenticate, authorize('ADMINISTRADOR', 'SUPERADMIN'), productValidations, createProduct);
+router.post('/', authenticate, authorize('ADMINISTRADOR', 'SUPERADMIN'), productValidations, validate, createProduct);
 
 // Actualizar producto (admin)
-router.put('/:id', authenticate, authorize('ADMINISTRADOR', 'SUPERADMIN'), productUpdateValidations, updateProduct);
+router.put('/:id', authenticate, authorize('ADMINISTRADOR', 'SUPERADMIN'), productUpdateValidations, validate, updateProduct);
 
 // Eliminar producto (admin)
 router.delete('/:id', authenticate, authorize('ADMINISTRADOR', 'SUPERADMIN'), deleteProduct);

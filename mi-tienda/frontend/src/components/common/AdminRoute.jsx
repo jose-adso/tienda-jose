@@ -1,39 +1,43 @@
-'use client';
-
-import { Navigate, useLocation } from 'react-router-dom';
+import { NavLink } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
 import { isAdminRole } from '../../utils/roles';
+import PrivateRoute from './PrivateRoute';
+
+const sections = [
+  { to: '/admin/orders', label: 'Pedidos' },
+  { to: '/admin/products', label: 'Productos' },
+];
 
 const AdminRoute = ({ children }) => {
-  const { user, isAuthenticated, loading } = useAuth();
-  const location = useLocation();
+  const { user } = useAuth();
 
-  if (loading) {
-    return (
-      <div className="fullscreen-loader">
-        <div className="fullscreen-loader-spinner"></div>
-      </div>
-    );
-  }
-
-  if (!isAuthenticated) {
-    return <Navigate to="/login" state={{ from: location }} replace />;
-  }
-
-  if (!isAdminRole(user?.role)) {
-    return (
-      <div className="min-h-[60vh] flex items-center justify-center">
-        <div className="text-center">
-          <h2 className="text-2xl font-bold mb-4">Acceso Denegado</h2>
-          <p className="text-dark-600 dark:text-dark-400">
-            No tienes permisos de administrador para acceder a esta página.
-          </p>
+  return (
+    <PrivateRoute>
+      {isAdminRole(user?.role) ? (
+        <div className="container-custom py-8">
+          <nav aria-label="Administración" className="flex gap-6 mb-8 border-b">
+            {sections.map(({ to, label }) => (
+              <NavLink
+                key={to}
+                to={to}
+                className={({ isActive }) =>
+                  `py-3 -mb-px border-b-2 font-semibold ${isActive ? '!border-primary-600' : '!border-transparent muted hover:text-dark-900 dark:hover:text-white'}`
+                }
+              >
+                {label}
+              </NavLink>
+            ))}
+          </nav>
+          {children}
         </div>
-      </div>
-    );
-  }
-
-  return children;
+      ) : (
+        <div className="min-h-[60vh] flex flex-col items-center justify-center text-center px-4">
+          <h1 className="heading-2 mb-3">Acceso denegado</h1>
+          <p className="muted">Necesitas una cuenta de administrador para ver esta página.</p>
+        </div>
+      )}
+    </PrivateRoute>
+  );
 };
 
 export default AdminRoute;

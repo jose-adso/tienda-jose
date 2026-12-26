@@ -9,8 +9,5 @@ Dockerfile
 .dockerignore
 .eslintrc.cjs
 .prettierrc
-postcss.config.js
-tailwind.config.js
-vite.config.js
 **/*.md
 **/*.log

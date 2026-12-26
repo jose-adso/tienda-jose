@@ -2,42 +2,41 @@ import prisma from '../config/db.js';
 import { logger } from '../utils/logger.js';
 import fs from 'fs';
 import path from 'path';
-import { validationResult } from 'express-validator';
+import { contains, formatProduct, getPagination, paginationMeta } from '../utils/query.js';
 
 // Obtener todos los productos (con filtros y paginación)
 export const getProducts = async (req, res, next) => {
   try {
-    logger.info(`Obteniendo productos - Página: ${req.query.page}, Límite: ${req.query.limit}`);
     const {
-      page = 1,
-      limit = 12,
       category,
       minPrice,
       maxPrice,
       search,
       sortBy = 'createdAt',
-      order = 'desc',
     } = req.query;
-
-    const skip = (parseInt(page) - 1) * parseInt(limit);
+    const order = req.query.order === 'asc' ? 'asc' : 'desc';
+    const pagination = getPagination(req.query, 12);
 
     // Construir filtro
     const where = {};
 
     if (category) {
-      where.category = { slug: category };
+      where.category = { slug: String(category) };
     }
 
-    if (minPrice || maxPrice) {
-      where.price = {};
-      if (minPrice) where.price.gte = parseFloat(minPrice);
-      if (maxPrice) where.price.lte = parseFloat(maxPrice);
+    const min = parseFloat(minPrice);
+    const max = parseFloat(maxPrice);
+    if (!Number.isNaN(min) || !Number.isNaN(max)) {
+      where.price = {
+        ...(!Number.isNaN(min) && { gte: min }),
+        ...(!Number.isNaN(max) && { lte: max }),
+      };
     }
 
     if (search) {
       where.OR = [
-        { name: { contains: search, mode: 'insensitive' } },
-        { description: { contains: search, mode: 'insensitive' } },
+        { name: contains(search) },
+        { description: contains(search) },
       ];
     }
 
@@ -54,8 +53,8 @@ export const getProducts = async (req, res, next) => {
     const [products, total] = await Promise.all([
       prisma.product.findMany({
         where,
-        skip,
-        take: parseInt(limit),
+        skip: pagination.skip,
+        take: pagination.limit,
         orderBy,
         include: {
           category: {
@@ -70,29 +69,11 @@ export const getProducts = async (req, res, next) => {
       prisma.product.count({ where }),
     ]);
 
-    // Parsear imágenes de JSON string a array
-    products.forEach(product => {
-      try {
-        product.images = JSON.parse(product.images);
-      } catch (error) {
-        product.images = [];
-      }
-    });
-
-    const totalPages = Math.ceil(total / limit);
-
     res.status(200).json({
       success: true,
       data: {
-        products,
-        pagination: {
-          page: parseInt(page),
-          limit: parseInt(limit),
-          total,
-          totalPages,
-          hasNextPage: page < totalPages,
-          hasPrevPage: page > 1,
-        },
+        products: products.map(formatProduct),
+        pagination: paginationMeta(pagination, total),
       },
     });
   } catch (error) {
@@ -144,25 +125,11 @@ export const getProductBySlug = async (req, res, next) => {
       },
     });
 
-    // Parsear imágenes
-    try {
-      product.images = JSON.parse(product.images);
-    } catch (error) {
-      product.images = [];
-    }
-    relatedProducts.forEach(related => {
-      try {
-        related.images = JSON.parse(related.images);
-      } catch (error) {
-        related.images = [];
-      }
-    });
-
     res.status(200).json({
       success: true,
       data: {
-        product,
-        related: relatedProducts,
+        product: formatProduct(product),
+        related: relatedProducts.map(formatProduct),
       },
     });
   } catch (error) {
@@ -196,16 +163,9 @@ export const getProductById = async (req, res, next) => {
       });
     }
 
-    // Parsear imágenes
-    try {
-      product.images = JSON.parse(product.images);
-    } catch (error) {
-      product.images = [];
-    }
-
     res.status(200).json({
       success: true,
-      data: { product },
+      data: { product: formatProduct(product) },
     });
   } catch (error) {
     logger.error('Error obteniendo producto por ID:', error);
@@ -216,15 +176,6 @@ export const getProductById = async (req, res, next) => {
 // Crear producto (solo admin)
 export const createProduct = async (req, res, next) => {
   try {
-    const errors = validationResult(req);
-    if (!errors.isEmpty()) {
-      return res.status(400).json({
-        success: false,
-        message: 'Datos inválidos',
-        errors: errors.array(),
-      });
-    }
-
     const {
       name,
       slug,
@@ -289,7 +240,7 @@ export const createProduct = async (req, res, next) => {
     res.status(201).json({
       success: true,
       message: 'Producto creado exitosamente',
-      data: { product },
+      data: { product: formatProduct(product) },
     });
   } catch (error) {
     logger.error('Error creando producto:', error);
@@ -301,7 +252,11 @@ export const createProduct = async (req, res, next) => {
 export const updateProduct = async (req, res, next) => {
   try {
     const { id } = req.params;
-    const updateData = req.body;
+    // Lista blanca: nunca pasar req.body directo a Prisma
+    const updateData = {};
+    for (const field of ['name', 'slug', 'description', 'price', 'comparePrice', 'sku', 'stock', 'categoryId', 'images']) {
+      if (req.body[field] !== undefined) updateData[field] = req.body[field];
+    }
 
     // Verificar si el producto existe
     const existingProduct = await prisma.product.findUnique({
@@ -348,19 +303,12 @@ export const updateProduct = async (req, res, next) => {
       },
     });
 
-    // Parsear imágenes
-    try {
-      product.images = JSON.parse(product.images);
-    } catch (error) {
-      product.images = [];
-    }
-
     logger.info(`Producto actualizado: ${product.name} por ${req.user.id}`);
 
     res.status(200).json({
       success: true,
       message: 'Producto actualizado exitosamente',
-      data: { product },
+      data: { product: formatProduct(product) },
     });
   } catch (error) {
     logger.error('Error actualizando producto:', error);
@@ -384,25 +332,16 @@ export const deleteProduct = async (req, res, next) => {
       });
     }
 
-    // Eliminar imágenes asociadas
-    try {
-      const images = JSON.parse(product.images);
-      images.forEach(imagePath => {
-        if (imagePath.startsWith('/uploads/')) {
-          const fullPath = path.join('public', imagePath);
-          if (fs.existsSync(fullPath)) {
-            fs.unlinkSync(fullPath);
-            logger.info(`Imagen eliminada: ${fullPath}`);
-          }
-        }
-      });
-    } catch (error) {
-      logger.warn(`Error parseando imágenes del producto ${id}:`, error);
-    }
-
     await prisma.product.delete({
       where: { id },
     });
+
+    // Borrar los archivos solo cuando el producto ya no existe
+    for (const imagePath of formatProduct(product).images) {
+      if (imagePath.startsWith('/uploads/')) {
+        fs.rmSync(path.join('public/uploads', path.basename(imagePath)), { force: true });
+      }
+    }
 
     logger.info(`Producto eliminado: ${product.name} por ${req.user.id}`);
 

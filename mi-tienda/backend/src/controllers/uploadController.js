@@ -1,5 +1,6 @@
 import multer from 'multer';
 import path from 'path';
+import crypto from 'crypto';
 import { logger } from '../utils/logger.js';
 
 // Configuración de multer para almacenamiento local
@@ -8,24 +9,20 @@ const storage = multer.diskStorage({
     cb(null, 'public/uploads/');
   },
   filename: (req, file, cb) => {
-    // Generar nombre único para evitar conflictos
-    const uniqueSuffix = Date.now() + '-' + Math.round(Math.random() * 1E9);
-    const extension = path.extname(file.originalname);
-    const basename = path.basename(file.originalname, extension);
-    cb(null, `${basename}-${uniqueSuffix}${extension}`);
+    // Nombre aleatorio: no expone el nombre original ni se puede adivinar
+    cb(null, `${crypto.randomUUID()}${path.extname(file.originalname).toLowerCase()}`);
   }
 });
 
 // Filtro para solo permitir imágenes
 const fileFilter = (req, file, cb) => {
-  const allowedTypes = /jpeg|jpg|png|gif|webp/;
-  const extname = allowedTypes.test(path.extname(file.originalname).toLowerCase());
-  const mimetype = allowedTypes.test(file.mimetype);
+  const extname = /^\.(jpe?g|png|gif|webp)$/i.test(path.extname(file.originalname));
+  const mimetype = /^image\/(jpe?g|png|gif|webp)$/.test(file.mimetype);
 
   if (mimetype && extname) {
     return cb(null, true);
   } else {
-    cb(new Error('Solo se permiten archivos de imagen (jpeg, jpg, png, gif, webp)'));
+    cb(Object.assign(new Error('Solo se permiten archivos de imagen (jpeg, jpg, png, gif, webp)'), { status: 400 }));
   }
 };
 

@@ -26,6 +26,12 @@ async function seedProducts() {
       categories = await prisma.category.findMany();
     }
 
+    const categoryId = (slug) => {
+      const category = categories.find((item) => item.slug === slug);
+      if (!category) throw new Error(`Falta la categoría "${slug}"`);
+      return category.id;
+    };
+
     const products = [
       {
         name: 'Nike Air Max 90',
@@ -35,8 +41,8 @@ async function seedProducts() {
         comparePrice: 4200.00,
         sku: 'NIK-AM90-001',
         stock: 15,
-        images: JSON.stringify(['https://images.unsplash.com/photo-1549298916-b41d501d3772?w=400']),
-        categoryId: categories[3].id, // Calzado
+        images: JSON.stringify(['https://images.unsplash.com/photo-1549298916-b41d501d3772?w=900&q=80']),
+        categoryId: categoryId('calzado'), // Calzado
       },
       {
         name: 'Adidas Ultraboost 22',
@@ -46,8 +52,8 @@ async function seedProducts() {
         comparePrice: 4500.00,
         sku: 'ADI-UB22-002',
         stock: 20,
-        images: JSON.stringify(['https://images.unsplash.com/photo-1606107557195-0e29a4b5b4aa?w=400']),
-        categoryId: categories[3].id, // Calzado
+        images: JSON.stringify(['https://images.unsplash.com/photo-1606107557195-0e29a4b5b4aa?w=900&q=80']),
+        categoryId: categoryId('calzado'), // Calzado
       },
       {
         name: 'Levi\'s 501 Original',
@@ -57,8 +63,8 @@ async function seedProducts() {
         comparePrice: 3200.00,
         sku: 'LEV-501-003',
         stock: 25,
-        images: JSON.stringify(['https://images.unsplash.com/photo-1542272604-787c3835535d?w=400']),
-        categoryId: categories[0].id, // Hombre
+        images: JSON.stringify(['https://images.unsplash.com/photo-1542272604-787c3835535d?w=900&q=80']),
+        categoryId: categoryId('hombre'), // Hombre
       },
       {
         name: 'Zara Blazer Negro',
@@ -67,8 +73,8 @@ async function seedProducts() {
         price: 4200.00,
         sku: 'ZAR-BLN-004',
         stock: 12,
-        images: JSON.stringify(['https://images.unsplash.com/photo-1594938298603-c8148c4dae35?w=400']),
-        categoryId: categories[1].id, // Mujer
+        images: JSON.stringify(['https://images.unsplash.com/photo-1594938298603-c8148c4dae35?w=900&q=80']),
+        categoryId: categoryId('mujer'), // Mujer
       },
       {
         name: 'Ray-Ban Aviator Classic',
@@ -78,8 +84,8 @@ async function seedProducts() {
         comparePrice: 2900.00,
         sku: 'RAY-AVC-005',
         stock: 30,
-        images: JSON.stringify(['https://images.unsplash.com/photo-1572635196237-14b3f281503f?w=400']),
-        categoryId: categories[2].id, // Accesorios
+        images: JSON.stringify(['https://images.unsplash.com/photo-1572635196237-14b3f281503f?w=900&q=80']),
+        categoryId: categoryId('accesorios'), // Accesorios
       },
       {
         name: 'Apple Watch Series 9',
@@ -89,8 +95,8 @@ async function seedProducts() {
         comparePrice: 13500.00,
         sku: 'APL-WS9-006',
         stock: 8,
-        images: JSON.stringify(['https://images.unsplash.com/photo-1551698618-1dfe5d97d256?w=400']),
-        categoryId: categories[2].id, // Accesorios
+        images: JSON.stringify(['https://images.unsplash.com/photo-1546868871-7041f2a55e12?w=900&q=80']),
+        categoryId: categoryId('accesorios'), // Accesorios
       },
       {
         name: 'H&M Basic T-Shirt',
@@ -99,8 +105,8 @@ async function seedProducts() {
         price: 450.00,
         sku: 'HMM-BTS-007',
         stock: 50,
-        images: JSON.stringify(['https://images.unsplash.com/photo-1521572163474-6864f9cf17ab?w=400']),
-        categoryId: categories[0].id, // Hombre
+        images: JSON.stringify(['https://images.unsplash.com/photo-1521572163474-6864f9cf17ab?w=900&q=80']),
+        categoryId: categoryId('hombre'), // Hombre
       },
       {
         name: 'Converse All Star High',
@@ -110,8 +116,8 @@ async function seedProducts() {
         comparePrice: 2500.00,
         sku: 'CON-ASH-008',
         stock: 18,
-        images: JSON.stringify(['https://images.unsplash.com/photo-1607522370275-f14206abe5d3?w=400']),
-        categoryId: categories[3].id, // Calzado
+        images: JSON.stringify(['https://images.unsplash.com/photo-1607522370275-f14206abe5d3?w=900&q=80']),
+        categoryId: categoryId('calzado'), // Calzado
       },
     ];
 
@@ -127,6 +133,7 @@ async function seedProducts() {
     console.log('Productos de ejemplo creados exitosamente');
   } catch (error) {
     console.error('Error creando productos:', error);
+    process.exitCode = 1;
   } finally {
     await prisma.$disconnect();
   }

@@ -1,441 +1,133 @@
-'use client';
-
-import { useState } from 'react';
-import { useNavigate } from 'react-router-dom';
-import { motion } from 'framer-motion';
-import { FiCreditCard, FiTruck, FiCheck } from 'react-icons/fi';
-import { useCart } from '../../context/CartContext';
-import { useAuth } from '../../context/AuthContext';
-import { orderService } from '../../services/api';
+import { useEffect, useRef, useState } from 'react';
+import { Navigate, useNavigate } from 'react-router-dom';
+import toast from 'react-hot-toast';
+import OrderSummary from '../../components/cart/OrderSummary';
 import Button from '../../components/ui/Button';
 import Input from '../../components/ui/Input';
-import toast from 'react-hot-toast';
+import { useAuth } from '../../context/AuthContext';
+import { useCart } from '../../context/CartContext';
+import { orderService, productService } from '../../services/api';
+import { BANK_DETAILS, PAYMENT_METHODS } from '../../utils/orders';
+import { formatPrice, getTotals } from '../../utils/pricing';
+
+const availableMethods = Object.entries(PAYMENT_METHODS).filter(([id]) => id !== 'bank_transfer' || BANK_DETAILS);
 
 const Checkout = () => {
   const navigate = useNavigate();
-  const { items, total, clearCart } = useCart();
+  const { items, total, clearCart, syncItems } = useCart();
   const { user } = useAuth();
-
-  const [step, setStep] = useState(1);
   const [loading, setLoading] = useState(false);
-  const [formData, setFormData] = useState({
-    // Shipping
-    firstName: '',
-    lastName: '',
-    address: '',
-    city: '',
-    state: '',
-    zipCode: '',
-    country: 'México',
-    phone: '',
-    // Payment
-    cardNumber: '',
-    cardName: '',
-    expiry: '',
-    cvv: '',
-    // Billing (same as shipping by default)
-    sameAsBilling: true,
-  });
+  const orderPlaced = useRef(false);
 
-  const shipping = total > 1000 ? 0 : 99;
-  const tax = total * 0.16;
-  const grandTotal = total + tax + shipping;
+  const [firstName, ...lastName] = user.name.split(' ');
 
-  const handleChange = (e) => {
-    setFormData({ ...formData, [e.target.name]: e.target.value });
+  // El carrito puede llevar días guardado: usar precio y stock actuales antes de confirmar
+  const syncCart = async () => {
+    try {
+      const products = await Promise.all(
+        items.map((item) =>
+          productService
+            .getById(item.id)
+            .then(({ data }) => data.data.product)
+            .catch((error) => {
+              if (error.response?.status === 404) return null;
+              throw error;
+            })
+        )
+      );
+      return syncItems(products);
+    } catch (error) {
+      console.error('No se pudo actualizar el carrito:', error);
+      return false;
+    }
   };
 
-  const handleSubmitOrder = async () => {
+  const warnChanged = () => toast('Actualizamos tu carrito: cambió el precio o la disponibilidad de algún producto. Revisa el total.');
+
+  useEffect(() => {
+    syncCart().then((changed) => changed && warnChanged());
+  }, []);
+
+  if (items.length === 0 && !orderPlaced.current) {
+    return <Navigate to="/cart" replace />;
+  }
+
+  const handleSubmit = async (e) => {
+    e.preventDefault();
+    const { paymentMethod, ...shippingAddress } = Object.fromEntries(new FormData(e.currentTarget));
+
+    setLoading(true);
     try {
-      setLoading(true);
-
-      const orderData = {
-        items: items.map((item) => ({
-          productId: item.id,
-          quantity: item.quantity,
-        })),
-        shippingAddress: {
-          firstName: formData.firstName,
-          lastName: formData.lastName,
-          address: formData.address,
-          city: formData.city,
-          state: formData.state,
-          zipCode: formData.zipCode,
-          country: formData.country,
-          phone: formData.phone,
-        },
-        billingAddress: formData.sameAsBilling
-          ? {
-              firstName: formData.firstName,
-              lastName: formData.lastName,
-              address: formData.address,
-              city: formData.city,
-              state: formData.state,
-              zipCode: formData.zipCode,
-              country: formData.country,
-            }
-          : {
-              firstName: formData.billingFirstName,
-              lastName: formData.billingLastName,
-              address: formData.billingAddress,
-              city: formData.billingCity,
-              state: formData.billingState,
-              zipCode: formData.billingZipCode,
-              country: formData.billingCountry,
-            },
-        paymentMethod: 'card',
-      };
-
-      const response = await orderService.create(orderData);
+      if (await syncCart()) {
+        warnChanged();
+        return;
+      }
+      const { data } = await orderService.create({
+        items: items.map((item) => ({ productId: item.id, quantity: item.quantity })),
+        shippingAddress,
+        paymentMethod,
+      });
+      orderPlaced.current = true;
+      navigate(`/orders/${data.data.order.id}`, { replace: true, state: { justPlaced: true } });
       clearCart();
-      toast.success('¡Pedido realizado exitosamente!');
-      navigate(`/order-confirmation/${response.data.order.id}`);
     } catch (error) {
-      toast.error(error.response?.data?.message || 'Error al procesar el pedido');
+      toast.error(error.response?.data?.message || 'No pudimos registrar el pedido. Inténtalo de nuevo.');
     } finally {
       setLoading(false);
     }
   };
 
-  // Pre-fill with user data
-  useState(() => {
-    if (user) {
-      const [firstName, ...lastName] = user.name.split(' ');
-      setFormData({
-        ...formData,
-        firstName,
-        lastName: lastName.join(' '),
-      });
-    }
-  });
-
-  if (items.length === 0) {
-    navigate('/cart');
-    return null;
-  }
-
   return (
-    <div className="min-h-screen bg-white dark:bg-dark-950 py-8">
-      <div className="container-custom">
-        <h1 className="heading-2 mb-8">Checkout</h1>
+    <div className="container-custom py-8 md:py-12">
+      <h1 className="heading-2 mb-8">Finalizar compra</h1>
+      <form onSubmit={handleSubmit} className="grid lg:grid-cols-[1fr_380px] gap-10 items-start">
+        <div className="space-y-10">
+          <fieldset>
+            <legend className="heading-3 mb-5">¿A dónde lo enviamos?</legend>
+            <div className="grid sm:grid-cols-2 gap-4">
+              <Input label="Nombre" name="firstName" defaultValue={firstName} autoComplete="given-name" maxLength={200} required />
+              <Input label="Apellido" name="lastName" defaultValue={lastName.join(' ')} autoComplete="family-name" maxLength={200} required />
+              <Input label="Dirección" name="address" autoComplete="street-address" maxLength={200} wrapperClassName="sm:col-span-2" required />
+              <Input label="Ciudad" name="city" autoComplete="address-level2" maxLength={200} required />
+              <Input label="Estado" name="state" autoComplete="address-level1" maxLength={200} required />
+              <Input label="Código postal" name="zipCode" autoComplete="postal-code" inputMode="numeric" maxLength={12} required />
+              <Input label="País" name="country" defaultValue="México" autoComplete="country-name" maxLength={200} required />
+              <Input label="Teléfono" name="phone" type="tel" autoComplete="tel" pattern="[0-9+\(\)\s\-]{8,20}" title="Entre 8 y 20 dígitos" wrapperClassName="sm:col-span-2" required />
+            </div>
+          </fieldset>
 
-        <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
-          {/* Form */}
-          <div className="lg:col-span-2 space-y-8">
-            {/* Progress Steps */}
-            <div className="flex items-center justify-between mb-8">
-              {[1, 2, 3].map((s) => (
-                <div key={s} className="flex items-center">
-                  <div
-                    className={`w-10 h-10 rounded-full flex items-center justify-center font-semibold ${
-                      step >= s
-                        ? 'bg-primary-600 text-white'
-                        : 'bg-dark-200 dark:bg-dark-800 text-dark-600 dark:text-dark-400'
-                    }`}
-                  >
-                    {step > s ? <FiCheck /> : s}
-                  </div>
-                  {s < 3 && (
-                    <div
-                      className={`w-full h-1 mx-2 ${
-                        step > s ? 'bg-primary-600' : 'bg-dark-200 dark:bg-dark-800'
-                      }`}
-                    />
-                  )}
-                </div>
+          <fieldset>
+            <legend className="heading-3 mb-5">¿Cómo quieres pagar?</legend>
+            <div className="space-y-3">
+              {availableMethods.map(([id, label], index) => (
+                <label key={id} className="card flex items-center gap-4 p-4 cursor-pointer has-[:checked]:border-primary-600 has-[:checked]:bg-primary-50 dark:has-[:checked]:bg-primary-950">
+                  <input type="radio" name="paymentMethod" value={id} defaultChecked={index === 0} className="w-5 h-5 accent-primary-600" />
+                  <span>
+                    <span className="block font-semibold">{label}</span>
+                    <span className="block text-sm muted">
+                      {id === 'cash_on_delivery' ? 'Pagas en el momento de la entrega.' : 'Verás los datos de la cuenta al confirmar el pedido.'}
+                    </span>
+                  </span>
+                </label>
               ))}
             </div>
-
-            {/* Step 1: Shipping */}
-            {step === 1 && (
-              <motion.div
-                initial={{ opacity: 0, x: -20 }}
-                animate={{ opacity: 1, x: 0 }}
-                className="card p-6 space-y-4"
-              >
-                <div className="flex items-center gap-3 mb-6">
-                  <FiTruck size={24} className="text-primary-600" />
-                  <h2 className="text-xl font-semibold">Información de Envío</h2>
-                </div>
-
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                  <Input
-                    label="Nombre"
-                    name="firstName"
-                    value={formData.firstName}
-                    onChange={handleChange}
-                    required
-                  />
-                  <Input
-                    label="Apellido"
-                    name="lastName"
-                    value={formData.lastName}
-                    onChange={handleChange}
-                    required
-                  />
-                  <div className="md:col-span-2">
-                    <Input
-                      label="Dirección"
-                      name="address"
-                      value={formData.address}
-                      onChange={handleChange}
-                      required
-                    />
-                  </div>
-                  <Input
-                    label="Ciudad"
-                    name="city"
-                    value={formData.city}
-                    onChange={handleChange}
-                    required
-                  />
-                  <Input
-                    label="Estado"
-                    name="state"
-                    value={formData.state}
-                    onChange={handleChange}
-                    required
-                  />
-                  <Input
-                    label="Código Postal"
-                    name="zipCode"
-                    value={formData.zipCode}
-                    onChange={handleChange}
-                    required
-                  />
-                  <Input
-                    label="País"
-                    name="country"
-                    value={formData.country}
-                    onChange={handleChange}
-                    required
-                  />
-                  <div className="md:col-span-2">
-                    <Input
-                      label="Teléfono"
-                      name="phone"
-                      value={formData.phone}
-                      onChange={handleChange}
-                      required
-                    />
-                  </div>
-                </div>
-
-                <div className="flex justify-end pt-4">
-                  <Button onClick={() => setStep(2)} size="lg">
-                    Continuar al Pago
-                    <FiArrowRight className="ml-2" />
-                  </Button>
-                </div>
-              </motion.div>
-            )}
-
-            {/* Step 2: Payment */}
-            {step === 2 && (
-              <motion.div
-                initial={{ opacity: 0, x: 20 }}
-                animate={{ opacity: 1, x: 0 }}
-                className="card p-6 space-y-4"
-              >
-                <div className="flex items-center gap-3 mb-6">
-                  <FiCreditCard size={24} className="text-primary-600" />
-                  <h2 className="text-xl font-semibold">Pago</h2>
-                </div>
-
-                <div className="space-y-4">
-                  <Input
-                    label="Número de tarjeta"
-                    name="cardNumber"
-                    value={formData.cardNumber}
-                    onChange={handleChange}
-                    placeholder="1234 5678 9012 3456"
-                    required
-                  />
-
-                  <Input
-                    label="Nombre en la tarjeta"
-                    name="cardName"
-                    value={formData.cardName}
-                    onChange={handleChange}
-                    required
-                  />
-
-                  <div className="grid grid-cols-2 gap-4">
-                    <Input
-                      label="Fecha de expiración"
-                      name="expiry"
-                      value={formData.expiry}
-                      onChange={handleChange}
-                      placeholder="MM/YY"
-                      required
-                    />
-                    <Input
-                      label="CVV"
-                      name="cvv"
-                      type="password"
-                      value={formData.cvv}
-                      onChange={handleChange}
-                      placeholder="123"
-                      required
-                    />
-                  </div>
-                </div>
-
-                <div className="flex justify-between pt-4">
-                  <Button variant="secondary" onClick={() => setStep(1)}>
-                    Atrás
-                  </Button>
-                  <Button onClick={() => setStep(3)} size="lg">
-                    Continuar a Revisión
-                    <FiArrowRight className="ml-2" />
-                  </Button>
-                </div>
-              </motion.div>
-            )}
-
-            {/* Step 3: Review */}
-            {step === 3 && (
-              <motion.div
-                initial={{ opacity: 0 }}
-                animate={{ opacity: 1 }}
-                className="space-y-6"
-              >
-                {/* Shipping Summary */}
-                <div className="card p-6">
-                  <div className="flex justify-between items-center mb-4">
-                    <h2 className="text-lg font-semibold">Dirección de envío</h2>
-                    <button
-                      onClick={() => setStep(1)}
-                      className="text-primary-600 hover:underline text-sm"
-                    >
-                      Editar
-                    </button>
-                  </div>
-                  <p className="text-dark-600 dark:text-dark-400">
-                    {formData.firstName} {formData.lastName}<br />
-                    {formData.address}<br />
-                    {formData.city}, {formData.state} {formData.zipCode}<br />
-                    {formData.country}<br />
-                    Tel: {formData.phone}
-                  </p>
-                </div>
-
-                {/* Payment Summary */}
-                <div className="card p-6">
-                  <div className="flex justify-between items-center mb-4">
-                    <h2 className="text-lg font-semibold">Pago</h2>
-                    <button
-                      onClick={() => setStep(2)}
-                      className="text-primary-600 hover:underline text-sm"
-                    >
-                      Editar
-                    </button>
-                  </div>
-                  <p className="text-dark-600 dark:text-dark-400">
-                    Tarjeta terminada en {formData.cardNumber.slice(-4)}
-                  </p>
-                </div>
-
-                {/* Order Items */}
-                <div className="card p-6">
-                  <h2 className="text-lg font-semibold mb-4">Productos</h2>
-                  <div className="space-y-4">
-                    {items.map((item) => (
-                      <div
-                        key={item.id}
-                        className="flex items-center gap-4"
-                      >
-                        <img
-                          src={item.image}
-                          alt={item.name}
-                          className="w-16 h-16 rounded-lg object-cover"
-                        />
-                        <div className="flex-1">
-                          <p className="font-medium">{item.name}</p>
-                          <p className="text-sm text-dark-600 dark:text-dark-400">
-                            Cantidad: {item.quantity}
-                          </p>
-                        </div>
-                        <p className="font-semibold">
-                          ${(item.price * item.quantity).toLocaleString('es-MX', {
-                            minimumFractionDigits: 2,
-                          })}
-                        </p>
-                      </div>
-                    ))}
-                  </div>
-                </div>
-
-                <div className="flex justify-between">
-                  <Button variant="secondary" onClick={() => setStep(2)}>
-                    Atrás
-                  </Button>
-                  <Button
-                    onClick={handleSubmitOrder}
-                    isLoading={loading}
-                    size="lg"
-                  >
-                    Confirmar Pedido
-                    <FiCheck className="ml-2" />
-                  </Button>
-                </div>
-              </motion.div>
-            )}
-          </div>
-
-          {/* Order Summary Sidebar */}
-          <div className="lg:col-span-1">
-            <motion.div
-              initial={{ opacity: 0, x: 20 }}
-              animate={{ opacity: 1, x: 0 }}
-              className="card p-6 sticky top-24"
-            >
-              <h2 className="text-lg font-semibold mb-4">Resumen del Pedido</h2>
-
-              <div className="space-y-3 text-sm mb-4">
-                {items.map((item) => (
-                  <div key={item.id} className="flex justify-between">
-                    <span className="text-dark-600 dark:text-dark-400">
-                      {item.name} x {item.quantity}
-                    </span>
-                    <span>
-                      ${(item.price * item.quantity).toLocaleString('es-MX', {
-                        minimumFractionDigits: 2,
-                      })}
-                    </span>
-                  </div>
-                ))}
-              </div>
-
-              <hr className="border-dark-200 dark:border-dark-800 my-4" />
-
-              <div className="space-y-2 text-sm">
-                <div className="flex justify-between">
-                  <span className="text-dark-600 dark:text-dark-400">Subtotal</span>
-                  <span>${total.toFixed(2)}</span>
-                </div>
-                <div className="flex justify-between">
-                  <span className="text-dark-600 dark:text-dark-400">Envío</span>
-                  <span>{shipping === 0 ? 'Gratis' : `$${shipping.toFixed(2)}`}</span>
-                </div>
-                <div className="flex justify-between">
-                  <span className="text-dark-600 dark:text-dark-400">IVA (16%)</span>
-                  <span>${tax.toFixed(2)}</span>
-                </div>
-              </div>
-
-              <hr className="border-dark-200 dark:border-dark-800 my-4" />
-
-              <div className="flex justify-between text-lg font-bold">
-                <span>Total</span>
-                <span className="text-primary-600 dark:text-primary-400">
-                  ${grandTotal.toLocaleString('es-MX', { minimumFractionDigits: 2 })}
-                </span>
-              </div>
-            </motion.div>
-          </div>
+          </fieldset>
         </div>
-      </div>
+
+        <section className="card p-6 lg:sticky lg:top-24" aria-labelledby="pedido">
+          <h2 id="pedido" className="heading-3 mb-4">Tu pedido</h2>
+          <ul className="space-y-2 pb-4 mb-4 border-b">
+            {items.map((item) => (
+              <li key={item.id} className="flex justify-between gap-4">
+                <span>{item.name} <span className="muted">× {item.quantity}</span></span>
+                <span className="tabular-nums">{formatPrice(item.price * item.quantity)}</span>
+              </li>
+            ))}
+          </ul>
+          <OrderSummary {...getTotals(total)} />
+          <Button type="submit" fullWidth size="lg" className="mt-6" isLoading={loading}>Confirmar pedido</Button>
+        </section>
+      </form>
     </div>
   );
 };

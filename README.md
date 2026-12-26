@@ -19,7 +19,7 @@ Un e-commerce moderno y responsive construido con React + Vite en el frontend y 
 - 🟢 **Node.js** - Runtime
 - 🚂 **Express** - Framework
 - 🗄️ **Prisma ORM** - Database ORM
-- 🐘 **PostgreSQL** - Database
+- 🐘 **SQLite** en local, **PostgreSQL** en Docker
 - 🔑 **JWT** - Authentication
 - 🔒 **bcrypt** - Password hashing
 - ✅ **Express Validator** - Validation
@@ -69,90 +69,29 @@ mi-tienda/
 └── .gitignore
 ```
 
-## 🛠️ Instalación y Configuración
+## 🛠️ Instalación y ejecución
 
-### Prerrequisitos
-- Node.js 18+ y npm
-- Docker y Docker Compose
-- PostgreSQL (si no usas Docker)
+Requiere Node.js 20+.
 
-### 1. Clonar repositorio
 ```bash
-git clone <repository-url>
-cd mi-tienda
-```
-
-### 2. Configurar variables de entorno
-
-#### Backend (.env)
-```env
-DATABASE_URL="postgresql://postgres:password123@localhost:5432/ecommerce_db?schema=public"
-JWT_SECRET="tu-secreto-super-seguro-aqui"
-JWT_EXPIRE="7d"
-JWT_REFRESH_EXPIRE="30d"
-PORT=5000
-NODE_ENV="development"
-CORS_ORIGIN="http://localhost:5173"
-```
-
-### 3. Instalar dependencias
-
-#### Backend
-```bash
-cd backend
-npm install
-npx prisma generate
-```
-
-#### Frontend
-```bash
-cd frontend
-npm install
-```
-
-### 4. Configurar base de datos
-
-Con Docker (recomendado):
-```bash
-docker-compose up -d postgres
-```
-
-O manualmente:
-```bash
-# Crear base de datos PostgreSQL
-createdb ecommerce_db
-
-# Ejecutar Prisma
-cd backend
-npx prisma db push
-```
-
-### 5. Iniciar desarrollo
-
-#### Opción A: Con Docker (recomendado - requiere Docker)
-```bash
-# Iniciar todos los servicios
-docker-compose up
-
-# O servicios específicos
-docker-compose up postgres backend frontend
-```
-
-#### Opción B: Desarrollo local (SQLite - sin Docker)
-
-**Terminal 1 - Backend:**
-```bash
-cd backend
+npm run install:all
+cp mi-tienda/backend/.env.example mi-tienda/backend/.env   # rellena los secretos y el administrador
+cd mi-tienda/backend && npx prisma db push && npm run db:seed && cd ../..
 npm run dev
-# Servidor en http://localhost:3000
 ```
 
-**Terminal 2 - Frontend:**
+- Tienda: http://localhost:5173
+- API: http://localhost:3000/api
+
+En local se usa SQLite, sin instalar nada más.
+
+### Pruebas
+
 ```bash
-cd frontend
-npm run dev
-# App en http://localhost:5173
+npm test
 ```
+
+Usan una base de datos temporal; no tocan la de desarrollo.
 
 ## 🗄️ Base de Datos
 
@@ -199,6 +138,7 @@ Puedes registrarte desde la interfaz.
 - `GET /api/auth/profile` - Perfil
 - `PUT /api/auth/profile` - Actualizar perfil
 - `POST /api/auth/refresh-token` - Refresh token
+- `POST /api/auth/change-password` - Cambiar contraseña
 
 ### Productos
 - `GET /api/products` - Listar productos
@@ -239,7 +179,7 @@ Puedes registrarte desde la interfaz.
 ✅ Búsqueda de productos
 ✅ Vista de producto con galería de imágenes
 ✅ Carrito de compras deslizable (drawer)
-✅ Página de checkout con 3 pasos
+✅ Checkout con pago al recibir (y transferencia opcional)
 ✅ Login y registro con validaciones
 ✅ Perfil de usuario con pestañas
 ✅ Dark mode toggle
@@ -248,7 +188,8 @@ Puedes registrarte desde la interfaz.
 ✅ Animaciones con Framer Motion
 ✅ Responsive completo (mobile, tablet, desktop)
 ✅ Navbar responsive con menú hamburguesa
-✅ Footer moderno con newsletter
+✅ Detalle y cancelación de pedidos
+✅ Panel de administración de productos y pedidos
 
 ### Backend
 ✅ API REST completa
@@ -270,54 +211,14 @@ Puedes registrarte desde la interfaz.
 
 ## 🐳 Despliegue con Docker
 
-### Desarrollo
 ```bash
-# Iniciar todos los servicios
-docker-compose up
-
-# Iniciar en background
-docker-compose up -d
-
-# Ver logs
-docker-compose logs -f
-
-# Parar
-docker-compose down
-
-# Parar y eliminar volúmenes
-docker-compose down -v
+cp .env.example .env   # rellena los valores
+docker compose up -d --build
+docker compose exec backend node seed.js   # opcional: productos de ejemplo
 ```
 
-### Producción
-
-1. **Configurar variables de entorno:**
-   ```bash
-   cp backend/.env.example backend/.env
-   # Editar .env con valores de producción
-   ```
-
-2. **Modificar docker-compose.prod.yml** para producción:
-   - Cambiar puertos
-   - Configurar SSL
-   - Ajustar variables de entorno
-
-3. **Deploy con Docker Compose:**
-```bash
-docker-compose -f docker-compose.prod.yml up -d
-```
-
-### Despliegue en Coolify
-
-1. Conectar repositorio a Coolify
-2. Coolify detectará `docker-compose.yml`
-3. Configurar variables de entorno en el panel de Coolify
-4. Desplegar
-
-**Configuración para Coolify:**
-- Añadir todas las variables de entorno del backend
-- Configurar volúmenes persistentes para PostgreSQL
-- Exponer puertos: 80, 443, 5000
-- Configurar health checks
+La tienda queda en http://localhost:8080. Usa PostgreSQL y solo expone el frontend, que hace de proxy de `/api` y `/uploads`.
+En producción pon HTTPS delante y define `PUBLIC_URL` con tu dominio.
 
 ## 🔧 Scripts Útiles
 
@@ -339,19 +240,6 @@ npm run build        # Build producción
 npm run preview      # Preview build
 npm run lint         # Linting
 npm run format       # Formatear código
-```
-
-## 🧪 Testing
-
-Para agregar tests (recomendado agregar Jest/Vitest):
-```bash
-# Backend
-cd backend
-npm install -D jest supertest
-
-# Frontend
-cd frontend
-npm install -D vitest @testing-library/react
 ```
 
 ## 📱 Responsive Breakpoints
@@ -381,24 +269,6 @@ npm install -D vitest @testing-library/react
 - SQL injection protegido con Prisma
 - XSS protection
 
-## 🎉 ¡Proyecto Ejecutándose!
-
-El proyecto está listo y funcionando:
-
-- **Frontend**: http://localhost:5173
-- **Backend API**: http://localhost:3000/api
-- **Health Check**: http://localhost:3000/api/health
-
-### Credenciales de acceso:
-- **Admin**: admin@tienda.com / admin123
-- **Usuario regular**: Regístrate desde la interfaz
-
-### Datos incluidos:
-- ✅ 4 categorías (Hombre, Mujer, Accesorios, Calzado)
-- ✅ 8 productos de ejemplo con imágenes
-- ✅ Usuario administrador creado automáticamente
-- ✅ Base de datos SQLite (sin necesidad de PostgreSQL)
-
 ## 🐛 Troubleshooting
 
 ### Puerto 5173 ya en uso
@@ -407,15 +277,6 @@ El proyecto está listo y funcionando:
 export default defineConfig({
   server: { port: 3000 }
 })
-```
-
-### Error conexión PostgreSQL
-```bash
-# Verificar que PostgreSQL está corriendo
-docker-compose ps postgres
-
-# Ver logs
-docker-compose logs postgres
 ```
 
 ### Error "Cannot find module"

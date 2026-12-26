@@ -1,22 +1,13 @@
 import prisma from '../config/db.js';
 import { hashPassword, comparePassword } from '../utils/hash.js';
-import { generateToken, generateRefreshToken, verifyToken } from '../utils/jwt.js';
+import { generateToken } from '../utils/jwt.js';
+import { issueTokens, canSwitchRole } from '../utils/session.js';
 import { logger } from '../utils/logger.js';
-import { validationResult } from 'express-validator';
 import { ensureUserMembership } from '../utils/rbac.js';
 
 // Registro de usuario
 export const register = async (req, res, next) => {
   try {
-    const errors = validationResult(req);
-    if (!errors.isEmpty()) {
-      return res.status(400).json({
-        success: false,
-        message: 'Datos inválidos',
-        errors: errors.array(),
-      });
-    }
-
     const { email, password, name } = req.body;
 
     // Verificar si el usuario ya existe
@@ -53,18 +44,7 @@ export const register = async (req, res, next) => {
 
     await ensureUserMembership(user.id, 'CLIENTE');
 
-    // Generar tokens
-    const accessToken = generateToken({ id: user.id, email: user.email, role: user.role });
-    const refreshToken = generateRefreshToken({ id: user.id });
-
-    // Guardar refresh token en la base de datos
-    await prisma.refreshToken.create({
-      data: {
-        token: refreshToken,
-        userId: user.id,
-        expiresAt: new Date(Date.now() + 30 * 24 * 60 * 60 * 1000), // 30 días
-      },
-    });
+    const tokens = await issueTokens(user);
 
     logger.info(`Usuario registrado: ${user.email}`);
 
@@ -73,10 +53,7 @@ export const register = async (req, res, next) => {
       message: 'Usuario registrado exitosamente',
       data: {
         user,
-        tokens: {
-          accessToken,
-          refreshToken,
-        },
+        tokens,
       },
     });
   } catch (error) {
@@ -88,44 +65,15 @@ export const register = async (req, res, next) => {
 // Login de usuario
 export const login = async (req, res, next) => {
   try {
-    const errors = validationResult(req);
-    if (!errors.isEmpty()) {
-      return res.status(400).json({
-        success: false,
-        message: 'Datos inválidos',
-        errors: errors.array(),
-      });
-    }
-
     const { identifier, email, password } = req.body;
-    const rawIdentifier = (identifier || email || '').trim();
-    const normalizedIdentifier = rawIdentifier.toLowerCase();
+    const rawIdentifier = String(identifier || email).trim();
 
-    // Buscar usuario por email, nombre o alias de usuario
-    const user = await prisma.user.findFirst({
-      where: {
-        OR: [
-          { email: normalizedIdentifier },
-          { name: normalizedIdentifier },
-          { name: rawIdentifier },
-          { email: rawIdentifier },
-        ],
-      },
-    });
+    let user = await prisma.user.findUnique({ where: { email: rawIdentifier.toLowerCase() } });
 
     if (!user) {
-      const fallbackUser = await prisma.user.findFirst({
-        where: {
-          OR: [
-            { name: { contains: rawIdentifier, mode: 'insensitive' } },
-            { email: { contains: rawIdentifier, mode: 'insensitive' } },
-          ],
-        },
-      });
-
-      if (fallbackUser) {
-        user = fallbackUser;
-      }
+      // El nombre no es único: solo sirve para entrar si identifica a una única cuenta
+      const matches = await prisma.user.findMany({ where: { name: rawIdentifier }, take: 2 });
+      if (matches.length === 1) user = matches[0];
     }
 
     if (!user) {
@@ -144,22 +92,7 @@ export const login = async (req, res, next) => {
       });
     }
 
-    // Generar tokens
-    const accessToken = generateToken({ id: user.id, email: user.email, role: user.role });
-    const refreshToken = generateRefreshToken({ id: user.id });
-
-    // Eliminar refresh tokens anteriores y guardar el nuevo
-    await prisma.refreshToken.deleteMany({
-      where: { userId: user.id },
-    });
-
-    await prisma.refreshToken.create({
-      data: {
-        token: refreshToken,
-        userId: user.id,
-        expiresAt: new Date(Date.now() + 30 * 24 * 60 * 60 * 1000),
-      },
-    });
+    const tokens = await issueTokens(user);
 
     logger.info(`Usuario logueado: ${user.email}`);
 
@@ -173,11 +106,10 @@ export const login = async (req, res, next) => {
           name: user.name,
           role: user.role,
           avatar: user.avatar,
+          createdAt: user.createdAt,
+          canSwitchRole: canSwitchRole(user),
         },
-        tokens: {
-          accessToken,
-          refreshToken,
-        },
+        tokens,
       },
     });
   } catch (error) {
@@ -191,7 +123,7 @@ export const refreshToken = async (req, res, next) => {
   try {
     const { refreshToken } = req.body;
 
-    if (!refreshToken) {
+    if (typeof refreshToken !== 'string' || !refreshToken) {
       return res.status(401).json({
         success: false,
         message: 'Refresh token requerido',
@@ -235,9 +167,9 @@ export const logout = async (req, res, next) => {
   try {
     const { refreshToken } = req.body;
 
-    if (refreshToken) {
+    if (typeof refreshToken === 'string') {
       await prisma.refreshToken.deleteMany({
-        where: { token: refreshToken },
+        where: { token: refreshToken, userId: req.user.id },
       });
     }
 
@@ -273,7 +205,7 @@ export const getProfile = async (req, res, next) => {
 
     res.status(200).json({
       success: true,
-      data: { user },
+      data: { user: { ...user, canSwitchRole: canSwitchRole(user) } },
     });
   } catch (error) {
     logger.error('Error obteniendo perfil:', error);
@@ -315,22 +247,50 @@ export const updateProfile = async (req, res, next) => {
   }
 };
 
-// Cambiar el rol activo del usuario autenticado (utilizado para
-// alternar entre vistas/roles dentro de la aplicación).
-// Emite nuevos tokens para que la autorización refleje el rol cambiado.
-// NOTA: esta funcionalidad está pensada para desarrollo/pruebas. En producción
-// se deshabilita a menos que se establezca ENABLE_ROLE_SWITCH=true.
+// Cambiar contraseña: exige la actual y cierra el resto de sesiones
+export const changePassword = async (req, res, next) => {
+  try {
+    const { currentPassword, newPassword } = req.body;
+    const user = await prisma.user.findUnique({ where: { id: req.user.id } });
+
+    if (!(await comparePassword(currentPassword, user.password))) {
+      return res.status(400).json({
+        success: false,
+        message: 'La contraseña actual no es correcta',
+      });
+    }
+
+    await prisma.user.update({
+      where: { id: user.id },
+      data: { password: await hashPassword(newPassword) },
+    });
+    await prisma.refreshToken.deleteMany({ where: { userId: user.id } });
+
+    logger.info(`Contraseña cambiada: ${user.id}`);
+
+    res.status(200).json({
+      success: true,
+      message: 'Contraseña actualizada',
+      data: { tokens: await issueTokens(user) },
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
+// Cambiar el rol activo para probar la aplicación con otros permisos.
+// Solo para el superadministrador; en producción requiere ENABLE_ROLE_SWITCH=true.
 export const switchRole = async (req, res, next) => {
   try {
-    if (process.env.NODE_ENV === 'production' && process.env.ENABLE_ROLE_SWITCH !== 'true') {
+    if (!canSwitchRole(req.user)) {
       return res.status(403).json({
         success: false,
-        message: 'El cambio de rol está deshabilitado en producción',
+        message: 'No tienes permiso para cambiar de rol',
       });
     }
 
     const { role } = req.body;
-    const normalizedRole = role?.toUpperCase().replace(/-/g, '_');
+    const normalizedRole = String(role).toUpperCase().replace(/-/g, '_');
     const validRoles = ['SUPERADMIN', 'ADMINISTRADOR', 'VENDEDOR', 'USUARIO', 'CLIENTE'];
 
     if (!validRoles.includes(normalizedRole)) {
@@ -376,18 +336,8 @@ export const switchRole = async (req, res, next) => {
       }
     }
 
-    // Generar nuevos tokens con el rol actualizado
-    const accessToken = generateToken({ id: user.id, email: user.email, role: user.role });
-    const refreshToken = generateRefreshToken({ id: user.id });
-
     await prisma.refreshToken.deleteMany({ where: { userId } });
-    await prisma.refreshToken.create({
-      data: {
-        token: refreshToken,
-        userId: user.id,
-        expiresAt: new Date(Date.now() + 30 * 24 * 60 * 60 * 1000),
-      },
-    });
+    const tokens = await issueTokens(user);
 
     logger.info(`Usuario ${user.email} cambió de rol a ${user.role}`);
 
@@ -395,11 +345,8 @@ export const switchRole = async (req, res, next) => {
       success: true,
       message: 'Rol cambiado exitosamente',
       data: {
-        user,
-        tokens: {
-          accessToken,
-          refreshToken,
-        },
+        user: { ...user, canSwitchRole: canSwitchRole(user) },
+        tokens,
       },
     });
   } catch (error) {
@@ -407,5 +354,3 @@ export const switchRole = async (req, res, next) => {
     next(error);
   }
 };
-
-

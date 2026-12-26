@@ -51,19 +51,19 @@ app.use(session({
   resave: false,
   saveUninitialized: false,
   cookie: {
-    secure: process.env.NODE_ENV === 'production',
+    secure: 'auto',
     httpOnly: true,
+    sameSite: 'lax',
     maxAge: 24 * 60 * 60 * 1000, // 24 horas
   },
 }));
 
 // Passport middleware
 app.use(passport.initialize());
-app.use(passport.session());
 
 // Body parsers
-app.use(express.json({ limit: '10mb' }));
-app.use(express.urlencoded({ extended: true, limit: '10mb' }));
+app.use(express.json({ limit: '1mb' }));
+app.use(express.urlencoded({ extended: true, limit: '1mb' }));
 
 // Compression
 app.use(compression());
@@ -81,7 +81,7 @@ if (process.env.NODE_ENV !== 'test') {
 const isDevelopment = process.env.NODE_ENV === 'development' || process.env.NODE_ENV === 'local' || process.env.NODE_ENV === undefined;
 const limiter = rateLimit({
   windowMs: 15 * 60 * 1000, // 15 minutos
-  max: isDevelopment ? 1000 : 100, // límite por IP
+  max: isDevelopment ? 5000 : 600, // límite por IP
   message: {
     success: false,
     message: 'Demasiadas solicitudes desde esta IP, por favor intente más tarde.',
@@ -95,14 +95,15 @@ app.use('/api', limiter);
 // Route for stricter rate limiting on auth endpoints
 const authLimiter = rateLimit({
   windowMs: 15 * 60 * 1000,
-  max: isDevelopment ? 200 : 5,
+  max: isDevelopment ? 200 : 10,
+  skipSuccessfulRequests: true, // solo cuentan los intentos fallidos
   message: {
     success: false,
     message: 'Demasiados intentos de autenticación, por favor intente más tarde.',
   },
 });
 
-app.use('/api/auth', authLimiter);
+app.use(['/api/auth/login', '/api/auth/register', '/api/auth/change-password'], authLimiter);
 
 // API Routes
 app.use('/api/auth', authRoutes);

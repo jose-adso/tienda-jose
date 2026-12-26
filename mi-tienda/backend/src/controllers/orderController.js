@@ -1,43 +1,64 @@
+import crypto from 'crypto';
 import prisma from '../config/db.js';
 import { logger } from '../utils/logger.js';
-import { validationResult } from 'express-validator';
+import { formatOrder, getPagination, paginationMeta } from '../utils/query.js';
+
+const orderInclude = {
+  items: {
+    include: {
+      product: {
+        select: {
+          id: true,
+          name: true,
+          slug: true,
+          images: true,
+        },
+      },
+    },
+  },
+};
+
+const httpError = (status, message) => Object.assign(new Error(message), { status });
+const roundMoney = (amount) => Math.round(amount * 100) / 100;
+
+// Cambia el estado y devuelve el stock una sola vez, aunque lleguen dos cancelaciones a la vez
+const cancelAndRestock = (order) =>
+  prisma.$transaction(async (tx) => {
+    const { count } = await tx.order.updateMany({
+      where: { id: order.id, status: order.status },
+      data: { status: 'CANCELLED' },
+    });
+    if (count === 0) throw httpError(409, 'El pedido cambió de estado, vuelve a intentarlo');
+
+    for (const item of order.items) {
+      await tx.product.update({
+        where: { id: item.productId },
+        data: { stock: { increment: item.quantity } },
+      });
+    }
+  });
 
 // Obtener órdenes del usuario autenticado
 export const getMyOrders = async (req, res, next) => {
   try {
-    const { page = 1, limit = 10, status } = req.query;
-    const skip = (parseInt(page) - 1) * parseInt(limit);
+    const { status } = req.query;
+    const pagination = getPagination(req.query, 10);
 
     const where = { userId: req.user.id };
     if (status) {
-      where.status = status;
+      where.status = String(status);
     }
 
     const [orders, total] = await Promise.all([
       prisma.order.findMany({
         where,
-        skip,
-        take: parseInt(limit),
+        skip: pagination.skip,
+        take: pagination.limit,
         orderBy: { createdAt: 'desc' },
-        include: {
-          items: {
-            include: {
-              product: {
-                select: {
-                  id: true,
-                  name: true,
-                  slug: true,
-                  images: true,
-                },
-              },
-            },
-          },
-        },
+        include: orderInclude,
       }),
       prisma.order.count({ where }),
     ]);
-
-    const totalPages = Math.ceil(total / limit);
 
     // Calcular totales por estado
     const statusCounts = await prisma.order.groupBy({
@@ -49,15 +70,8 @@ export const getMyOrders = async (req, res, next) => {
     res.status(200).json({
       success: true,
       data: {
-        orders,
-        pagination: {
-          page: parseInt(page),
-          limit: parseInt(limit),
-          total,
-          totalPages,
-          hasNextPage: page < totalPages,
-          hasPrevPage: page > 1,
-        },
+        orders: orders.map(formatOrder),
+        pagination: paginationMeta(pagination, total),
         stats: statusCounts,
       },
     });
@@ -77,20 +91,7 @@ export const getOrderById = async (req, res, next) => {
         id,
         userId: req.user.id,
       },
-      include: {
-        items: {
-          include: {
-            product: {
-              select: {
-                id: true,
-                name: true,
-                slug: true,
-                images: true,
-              },
-            },
-          },
-        },
-      },
+      include: orderInclude,
     });
 
     if (!order) {
@@ -102,7 +103,7 @@ export const getOrderById = async (req, res, next) => {
 
     res.status(200).json({
       success: true,
-      data: { order },
+      data: { order: formatOrder(order) },
     });
   } catch (error) {
     logger.error('Error obteniendo orden:', error);
@@ -113,122 +114,60 @@ export const getOrderById = async (req, res, next) => {
 // Crear orden
 export const createOrder = async (req, res, next) => {
   try {
-    const errors = validationResult(req);
-    if (!errors.isEmpty()) {
-      return res.status(400).json({
-        success: false,
-        message: 'Datos inválidos',
-        errors: errors.array(),
-      });
-    }
-
     const { items, shippingAddress, billingAddress, paymentMethod } = req.body;
 
-    if (!items || items.length === 0) {
-      return res.status(400).json({
-        success: false,
-        message: 'La orden debe contener al menos un producto',
-      });
+    // Unir líneas repetidas del mismo producto
+    const quantities = new Map();
+    for (const { productId, quantity } of items) {
+      quantities.set(productId, (quantities.get(productId) || 0) + quantity);
     }
 
-    // Calcular subtotal
-    let subtotal = 0;
+    // Todo o nada: precios de la base de datos y descuento de stock en la misma transacción
+    const order = await prisma.$transaction(async (tx) => {
+      const orderItems = [];
 
-    // Verificar stock y calcular total
-    for (const item of items) {
-      const product = await prisma.product.findUnique({
-        where: { id: item.productId },
-      });
+      for (const [productId, quantity] of quantities) {
+        const product = await tx.product.findUnique({ where: { id: productId } });
+        if (!product) throw httpError(404, 'Uno de los productos ya no está disponible');
 
-      if (!product) {
-        return res.status(404).json({
-          success: false,
-          message: `Producto no encontrado: ${item.productId}`,
+        const { count } = await tx.product.updateMany({
+          where: { id: productId, stock: { gte: quantity } },
+          data: { stock: { decrement: quantity } },
         });
+        if (count === 0) throw httpError(409, `Stock insuficiente para: ${product.name}`);
+
+        orderItems.push({ productId, quantity, price: product.price });
       }
 
-      if (product.stock < item.quantity) {
-        return res.status(400).json({
-          success: false,
-          message: `Stock insuficiente para: ${product.name}`,
-        });
-      }
+      const subtotal = roundMoney(orderItems.reduce((sum, item) => sum + item.price * item.quantity, 0));
+      const tax = roundMoney(subtotal * 0.16); // 16% IVA
+      const shipping = subtotal > 1000 ? 0 : 99; // Envío gratis sobre $1000
 
-      subtotal += product.price * item.quantity;
-    }
-
-    const tax = subtotal * 0.16; // 16% IVA
-    const shipping = subtotal > 1000 ? 0 : 99; // Envío gratis sobre $1000
-    const total = subtotal + tax + shipping;
-
-    // Generar número de orden
-    const orderNumber = `ORD-${Date.now()}-${Math.random().toString(36).substr(2, 9).toUpperCase()}`;
-
-    // Crear orden
-    const order = await prisma.order.create({
-      data: {
-        orderNumber,
-        userId: req.user.id,
-        items: {
-          create: items.map(item => ({
-            productId: item.productId,
-            quantity: item.quantity,
-            price: 0, // Se actualizará después
-          })),
-        },
-        subtotal,
-        tax,
-        shipping,
-        total,
-        shippingAddress: typeof shippingAddress === 'object' ? shippingAddress : JSON.parse(shippingAddress),
-        billingAddress: typeof billingAddress === 'object' ? billingAddress : JSON.parse(billingAddress || shippingAddress),
-        paymentMethod,
-        status: 'PENDING',
-      },
-      include: {
-        items: {
-          include: {
-            product: {
-              select: {
-                id: true,
-                name: true,
-                slug: true,
-                images: true,
-                price: true,
-              },
-            },
-          },
-        },
-      },
-    });
-
-    // Actualizar precios de items y stock
-    for (const item of order.items) {
-      await prisma.orderItem.update({
-        where: { id: item.id },
-        data: { price: item.product.price },
-      });
-
-      // Reducir stock
-      await prisma.product.update({
-        where: { id: item.productId },
+      return tx.order.create({
         data: {
-          stock: {
-            decrement: item.quantity,
-          },
+          orderNumber: `ORD-${Date.now()}-${crypto.randomBytes(4).toString('hex').toUpperCase()}`,
+          userId: req.user.id,
+          items: { create: orderItems },
+          subtotal,
+          tax,
+          shipping,
+          total: roundMoney(subtotal + tax + shipping),
+          shippingAddress: JSON.stringify(shippingAddress),
+          billingAddress: JSON.stringify(billingAddress || shippingAddress),
+          paymentMethod,
         },
+        include: orderInclude,
       });
-    }
+    });
 
     logger.info(`Orden creada: ${order.orderNumber} por usuario ${req.user.id}`);
 
     res.status(201).json({
       success: true,
       message: 'Orden creada exitosamente',
-      data: { order },
+      data: { order: formatOrder(order) },
     });
   } catch (error) {
-    logger.error('Error creando orden:', error);
     next(error);
   }
 };
@@ -256,23 +195,7 @@ export const cancelOrder = async (req, res, next) => {
       });
     }
 
-    // Restaurar stock
-    for (const item of order.items) {
-      await prisma.product.update({
-        where: { id: item.productId },
-        data: {
-          stock: {
-            increment: item.quantity,
-          },
-        },
-      });
-    }
-
-    // Actualizar estado de la orden
-    await prisma.order.update({
-      where: { id },
-      data: { status: 'CANCELLED' },
-    });
+    await cancelAndRestock(order);
 
     logger.info(`Orden cancelada: ${order.orderNumber}`);
 
@@ -289,18 +212,18 @@ export const cancelOrder = async (req, res, next) => {
 // Admin: Obtener todas las órdenes
 export const getAllOrders = async (req, res, next) => {
   try {
-    const { page = 1, limit = 20, status, userId } = req.query;
-    const skip = (parseInt(page) - 1) * parseInt(limit);
+    const { status, userId } = req.query;
+    const pagination = getPagination(req.query, 20);
 
     const where = {};
-    if (status) where.status = status;
-    if (userId) where.userId = userId;
+    if (status) where.status = String(status);
+    if (userId) where.userId = String(userId);
 
     const [orders, total] = await Promise.all([
       prisma.order.findMany({
         where,
-        skip,
-        take: parseInt(limit),
+        skip: pagination.skip,
+        take: pagination.limit,
         orderBy: { createdAt: 'desc' },
         include: {
           user: {
@@ -310,24 +233,12 @@ export const getAllOrders = async (req, res, next) => {
               email: true,
             },
           },
-          items: {
-            include: {
-              product: {
-                select: {
-                  id: true,
-                  name: true,
-                  slug: true,
-                  images: true,
-                },
-              },
-            },
-          },
+          ...orderInclude,
         },
       }),
       prisma.order.count({ where }),
     ]);
 
-    const totalPages = Math.ceil(total / limit);
     const statusCounts = await prisma.order.groupBy({
       by: ['status'],
       _count: true,
@@ -336,15 +247,8 @@ export const getAllOrders = async (req, res, next) => {
     res.status(200).json({
       success: true,
       data: {
-        orders,
-        pagination: {
-          page: parseInt(page),
-          limit: parseInt(limit),
-          total,
-          totalPages,
-          hasNextPage: page < totalPages,
-          hasPrevPage: page > 1,
-        },
+        orders: orders.map(formatOrder),
+        pagination: paginationMeta(pagination, total),
         stats: statusCounts,
       },
     });
@@ -367,6 +271,14 @@ export const updateOrderStatus = async (req, res, next) => {
         message: 'Estado de orden inválido',
       });
     }
+
+    const current = await prisma.order.findUnique({ where: { id }, include: { items: true } });
+    if (!current) throw httpError(404, 'Orden no encontrada');
+    // Al cancelar se devolvió el stock, así que el pedido ya no se puede reactivar
+    if (current.status === 'CANCELLED' && status !== 'CANCELLED') {
+      throw httpError(400, 'Un pedido cancelado no se puede reactivar');
+    }
+    if (status === 'CANCELLED' && current.status !== 'CANCELLED') await cancelAndRestock(current);
 
     const order = await prisma.order.update({
       where: { id },

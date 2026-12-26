@@ -5,21 +5,15 @@ import { createContext, useContext, useEffect, useState } from 'react';
 const FavoritesContext = createContext();
 
 export const FavoritesProvider = ({ children }) => {
-  const [favorites, setFavorites] = useState([]);
-
-  useEffect(() => {
+  // Leer al iniciar (no en un efecto) para no sobrescribir lo guardado con una lista vacía
+  const [favorites, setFavorites] = useState(() => {
     try {
-      const savedFavorites = localStorage.getItem('favorites');
-      if (savedFavorites) {
-        const parsedFavorites = JSON.parse(savedFavorites);
-        if (Array.isArray(parsedFavorites)) {
-          setFavorites(parsedFavorites);
-        }
-      }
-    } catch (error) {
-      console.error('Error al cargar favoritos:', error);
+      const saved = JSON.parse(localStorage.getItem('favorites'));
+      return Array.isArray(saved) ? saved : [];
+    } catch {
+      return [];
     }
-  }, []);
+  });
 
   useEffect(() => {
     localStorage.setItem('favorites', JSON.stringify(favorites));
@@ -46,6 +40,8 @@ export const FavoritesProvider = ({ children }) => {
           name: product.name,
           slug: product.slug,
           price: product.price,
+          comparePrice: product.comparePrice,
+          stock: product.stock,
           images: Array.isArray(product.images) ? product.images : [],
           category: product.category || null,
         },

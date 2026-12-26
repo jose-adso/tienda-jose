@@ -4,8 +4,8 @@ import { authenticate, authorize } from '../middleware/authMiddleware.js';
 
 const router = Router();
 
-// Todas las rutas requieren autenticación
-router.use(authenticate);
+// Solo administradores: las imágenes quedan publicadas en /uploads
+router.use(authenticate, authorize('ADMINISTRADOR', 'SUPERADMIN'));
 
 // Subir una imagen (productos, categorías, etc.)
 router.post('/image', uploadImage, uploadImageController);

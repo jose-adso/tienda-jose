@@ -1,10 +1,10 @@
 'use client';
 
 import { useState, useEffect } from 'react';
-import { motion, AnimatePresence } from 'framer-motion';
 import { FiX, FiUpload, FiImage, FiPlus } from 'react-icons/fi';
 import Button from '../ui/Button';
 import Input from '../ui/Input';
+import Modal from '../ui/Modal';
 import api, { categoryService } from '../../services/api';
 import { getImageUrl } from '../../utils/imageUrl';
 import toast from 'react-hot-toast';
@@ -29,9 +29,11 @@ const ProductForm = ({ product, categories, onSubmit, onClose, onCategoryCreated
   // Función para generar slug a partir del nombre
   const generateSlug = (text) => {
     return text
+      .normalize('NFD')
+      .replace(/[\u0300-\u036f]/g, '') // Quitar acentos
       .toLowerCase()
       .trim()
-      .replace(/[^\w\s-]/g, '') // Remover caracteres especiales
+      .replace(/[^a-z0-9\s-]/g, '') // Remover caracteres especiales
       .replace(/\s+/g, '-') // Espacios por guiones
       .replace(/-+/g, '-') // Guiones múltiples por uno solo
       .replace(/^-+|-+$/g, ''); // Remover guiones al inicio/final
@@ -154,7 +156,7 @@ const ProductForm = ({ product, categories, onSubmit, onClose, onCategoryCreated
     try {
       await categoryService.create({
         name: newCategory.trim(),
-        slug: newCategory.trim().toLowerCase().replace(/\s+/g, '-').replace(/[^a-z0-9-]/g, ''),
+        slug: generateSlug(newCategory),
         description: '',
       });
       setNewCategory('');
@@ -182,7 +184,7 @@ const ProductForm = ({ product, categories, onSubmit, onClose, onCategoryCreated
 
     if (!formData.description.trim()) {
       newErrors.description = 'La descripción es requerida';
-    } else if (formData.description.length < 10) {
+    } else if (formData.description.trim().length < 10) {
       newErrors.description = 'La descripción debe tener al menos 10 caracteres';
     }
 
@@ -245,36 +247,9 @@ const ProductForm = ({ product, categories, onSubmit, onClose, onCategoryCreated
   };
 
   return (
-    <AnimatePresence>
-      <motion.div
-        initial={{ opacity: 0 }}
-        animate={{ opacity: 1 }}
-        exit={{ opacity: 0 }}
-        className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50"
-        onClick={onClose}
-      >
-        <motion.div
-          initial={{ scale: 0.9, opacity: 0 }}
-          animate={{ scale: 1, opacity: 1 }}
-          exit={{ scale: 0.9, opacity: 0 }}
-          className="bg-white dark:bg-dark-900 rounded-2xl shadow-2xl w-full max-w-2xl max-h-[90vh] overflow-hidden"
-          onClick={(e) => e.stopPropagation()}
-        >
-          {/* Header */}
-          <div className="flex items-center justify-between p-6 border-b border-dark-200 dark:border-dark-800">
-            <h2 className="text-2xl font-bold text-dark-900 dark:text-white">
-              {product ? 'Editar Producto' : 'Crear Producto'}
-            </h2>
-            <button
-              onClick={onClose}
-              className="p-2 hover:bg-dark-100 dark:hover:bg-dark-800 rounded-lg transition-colors"
-            >
-              <FiX size={24} />
-            </button>
-          </div>
-
+    <Modal isOpen onClose={onClose} title={product ? 'Editar producto' : 'Agregar producto'} size="lg">
           {/* Form */}
-          <form onSubmit={handleSubmit} className="p-6 overflow-y-auto max-h-[calc(90vh-140px)]">
+          <form onSubmit={handleSubmit} noValidate>
             <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
               {/* Nombre */}
               <Input
@@ -355,10 +330,15 @@ const ProductForm = ({ product, categories, onSubmit, onClose, onCategoryCreated
                   <input
                     type="text"
                     value={newCategory}
+                    aria-label="Nombre de la nueva categoría"
                     onChange={(e) => setNewCategory(e.target.value)}
-                    onKeyPress={(e) => e.key === 'Enter' && handleCreateCategory()}
+                    onKeyDown={(e) => {
+                      if (e.key !== 'Enter') return;
+                      e.preventDefault(); // no enviar el formulario del producto
+                      handleCreateCategory();
+                    }}
                     placeholder="Nombre de la categoría"
-                    className="flex-1 px-3 py-2 border rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-transparent dark:bg-dark-800 dark:border-dark-700 dark:text-white"
+                    className="input flex-1"
                   />
                   <Button
                     type="button"
@@ -378,10 +358,11 @@ const ProductForm = ({ product, categories, onSubmit, onClose, onCategoryCreated
                   Categoría
                 </label>
                 <select
+                  aria-label="Categoría"
                   name="categoryId"
                   value={formData.categoryId}
                   onChange={handleChange}
-                  className={`w-full px-3 py-2 border rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-transparent dark:bg-dark-800 dark:border-dark-700 dark:text-white ${
+                  className={`input py-2 ${
                     errors.categoryId ? 'border-red-500' : 'border-dark-300'
                   }`}
                   required
@@ -410,7 +391,8 @@ const ProductForm = ({ product, categories, onSubmit, onClose, onCategoryCreated
                 <div className="relative">
                   <input
                     type="file"
-                    accept="image/*"
+                    aria-label="Subir imágenes del producto"
+                    accept="image/jpeg,image/png,image/gif,image/webp"
                     multiple
                     onChange={handleFileChange}
                     disabled={uploadingImage}
@@ -460,7 +442,7 @@ const ProductForm = ({ product, categories, onSubmit, onClose, onCategoryCreated
                             alt={`Preview ${index + 1}`}
                             className="w-full aspect-square object-cover rounded-lg border border-dark-200 dark:border-dark-700"
                             onError={(e) => {
-                              e.target.src = '/placeholder.jpg';
+                              e.target.src = '/placeholder.svg';
                             }}
                           />
                           <button
@@ -469,7 +451,7 @@ const ProductForm = ({ product, categories, onSubmit, onClose, onCategoryCreated
                               ...prev,
                               images: prev.images.filter((_, imageIndex) => imageIndex !== index)
                             }))}
-                            className="absolute top-1 right-1 rounded-full bg-black/60 p-1 text-white opacity-0 group-hover:opacity-100 transition-opacity"
+                            className="absolute top-1 right-1 rounded-full bg-black/60 p-1 text-white "
                             aria-label="Eliminar imagen"
                           >
                             <FiX size={12} />
@@ -493,11 +475,12 @@ const ProductForm = ({ product, categories, onSubmit, onClose, onCategoryCreated
                   Descripción
                 </label>
                 <textarea
+                  aria-label="Descripción"
                   name="description"
                   value={formData.description}
                   onChange={handleChange}
                   rows={4}
-                  className={`w-full px-3 py-2 border rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-transparent dark:bg-dark-800 dark:border-dark-700 dark:text-white resize-vertical ${
+                  className={`input py-2 resize-vertical ${
                     errors.description ? 'border-red-500' : 'border-dark-300'
                   }`}
                   placeholder="Describe el producto detalladamente..."
@@ -530,9 +513,7 @@ const ProductForm = ({ product, categories, onSubmit, onClose, onCategoryCreated
               </Button>
             </div>
           </form>
-        </motion.div>
-      </motion.div>
-    </AnimatePresence>
+    </Modal>
   );
 };
 

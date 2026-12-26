@@ -1,17 +1,15 @@
 'use client';
 
 import { useState, useEffect } from 'react';
-import { motion } from 'framer-motion';
-import { FiPlus, FiEdit, FiTrash2, FiPackage } from 'react-icons/fi';
-import { useAuth } from '../../context/AuthContext';
+import { FiPlus, FiEdit, FiTrash2 } from 'react-icons/fi';
 import { productService, categoryService } from '../../services/api';
 import Button from '../../components/ui/Button';
 import ProductForm from '../../components/admin/ProductForm';
 import { getImageUrl } from '../../utils/imageUrl';
+import { formatPrice } from '../../utils/pricing';
 import toast from 'react-hot-toast';
 
 const AdminProducts = () => {
-  const { user } = useAuth();
   const [products, setProducts] = useState([]);
   const [categories, setCategories] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -19,6 +17,7 @@ const AdminProducts = () => {
   const [editingProduct, setEditingProduct] = useState(null);
   const [currentPage, setCurrentPage] = useState(1);
   const [totalPages, setTotalPages] = useState(1);
+  const [total, setTotal] = useState(0);
 
    // Cargar productos y categorías
    const loadData = async () => {
@@ -31,6 +30,7 @@ const AdminProducts = () => {
 
        setProducts(productsRes.data.data.products);
        setCategories(categoriesRes.data.data.categories);
+       setTotal(productsRes.data.data.pagination.total);
        setTotalPages(productsRes.data.data.pagination.totalPages);
      } catch (error) {
        toast.error('Error al cargar los datos');
@@ -80,7 +80,7 @@ const AdminProducts = () => {
       toast.success('Producto eliminado exitosamente');
       loadData();
     } catch (error) {
-      toast.error('Error al eliminar producto');
+      toast.error(error.response?.data?.message || 'Error al eliminar producto');
     }
   };
 
@@ -102,103 +102,41 @@ const AdminProducts = () => {
     setEditingProduct(null);
   };
 
-  // Verificar si el usuario es admin
-  if (user?.role !== 'ADMIN') {
-    return (
-      <div className="flex items-center justify-center pt-32 pb-16">
-        <div className="text-center">
-          <h2 className="text-2xl font-bold mb-4">Acceso Denegado</h2>
-          <p className="text-dark-600 dark:text-dark-400">
-            No tienes permisos para acceder a esta página.
-          </p>
-        </div>
-      </div>
-    );
-  }
-
   if (loading && products.length === 0) {
     return (
-      <div className="flex items-center justify-center pt-32 pb-16">
-        <div className="animate-spin rounded-full h-32 w-32 border-b-2 border-primary-600"></div>
-      </div>
+      <p className="muted">Cargando…</p>
     );
   }
 
   return (
-    <div className="bg-white dark:bg-dark-950 pt-32 pb-8">
-      <div className="container-custom">
-        <div className="flex justify-between items-center mb-8">
-          <div>
-            <h1 className="text-3xl font-bold text-dark-900 dark:text-white mb-2">
-              Gestión de Productos
-            </h1>
-            <p className="text-dark-600 dark:text-dark-400">
-              Administra el catálogo de productos de la tienda
-            </p>
-          </div>
+    <>
+      <div>
+        <div className="flex flex-wrap justify-between items-center gap-4 mb-6">
+          <h1 className="heading-2">Productos ({total})</h1>
           <Button onClick={handleCreateClick} icon={<FiPlus />}>
-            Agregar Producto
+            Agregar producto
           </Button>
         </div>
 
-        {/* Estadísticas */}
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-6 mb-8">
-          <div className="card p-6">
-            <div className="flex items-center">
-              <FiPackage className="text-2xl text-primary-600 mr-3" />
-              <div>
-                <p className="text-sm text-dark-600 dark:text-dark-400">Total Productos</p>
-                <p className="text-2xl font-bold">{products.length}</p>
-              </div>
-            </div>
-          </div>
-          <div className="card p-6">
-            <div className="flex items-center">
-              <div className="w-8 h-8 bg-green-100 dark:bg-green-900/30 rounded-full flex items-center justify-center mr-3">
-                <span className="text-green-600 font-bold">A</span>
-              </div>
-              <div>
-                <p className="text-sm text-dark-600 dark:text-dark-400">Categorías</p>
-                <p className="text-2xl font-bold">{categories.length}</p>
-              </div>
-            </div>
-          </div>
-          <div className="card p-6">
-            <div className="flex items-center">
-              <div className="w-8 h-8 bg-blue-100 dark:bg-blue-900/30 rounded-full flex items-center justify-center mr-3">
-                <span className="text-blue-600 font-bold">P</span>
-              </div>
-              <div>
-                <p className="text-sm text-dark-600 dark:text-dark-400">Página Actual</p>
-                <p className="text-2xl font-bold">{currentPage}</p>
-              </div>
-            </div>
-          </div>
-        </div>
-
         {/* Lista de Productos */}
-        <div className="card">
-          <div className="p-6 border-b border-dark-200 dark:border-dark-800">
-            <h2 className="text-xl font-semibold">Productos ({products.length})</h2>
-          </div>
-
+        <div className="card overflow-hidden">
           <div className="overflow-x-auto">
             <table className="w-full">
               <thead className="bg-dark-50 dark:bg-dark-800/50">
                 <tr>
-                  <th className="px-6 py-3 text-left text-xs font-medium text-dark-500 dark:text-dark-400 uppercase tracking-wider">
+                  <th className="px-6 py-3 text-left text-sm font-semibold">
                     Producto
                   </th>
-                  <th className="px-6 py-3 text-left text-xs font-medium text-dark-500 dark:text-dark-400 uppercase tracking-wider">
+                  <th className="px-6 py-3 text-left text-sm font-semibold">
                     Precio
                   </th>
-                  <th className="px-6 py-3 text-left text-xs font-medium text-dark-500 dark:text-dark-400 uppercase tracking-wider">
+                  <th className="px-6 py-3 text-left text-sm font-semibold">
                     Stock
                   </th>
-                  <th className="px-6 py-3 text-left text-xs font-medium text-dark-500 dark:text-dark-400 uppercase tracking-wider">
+                  <th className="px-6 py-3 text-left text-sm font-semibold">
                     Categoría
                   </th>
-                  <th className="px-6 py-3 text-right text-xs font-medium text-dark-500 dark:text-dark-400 uppercase tracking-wider">
+                  <th className="px-6 py-3 text-right text-sm font-semibold">
                     Acciones
                   </th>
                 </tr>
@@ -207,7 +145,7 @@ const AdminProducts = () => {
 {products.map((product) => {
   const imageUrl = product.images && product.images.length > 0 
     ? getImageUrl(product.images[0])
-    : '/placeholder.jpg';
+    : '/placeholder.svg';
 
   return (
     <tr key={product.id} className="hover:bg-dark-50 dark:hover:bg-dark-800/50">
@@ -219,7 +157,7 @@ const AdminProducts = () => {
               src={imageUrl}
               alt={product.name}
               onError={(e) => {
-                e.target.src = '/placeholder.jpg';
+                e.target.src = '/placeholder.svg';
               }}
             />
           </div>
@@ -228,18 +166,18 @@ const AdminProducts = () => {
               {product.name}
             </div>
             <div className="text-sm text-dark-500 dark:text-dark-400">
-              SKU: {product.sku}
+              {product.sku && `SKU ${product.sku}`}
             </div>
           </div>
         </div>
       </td>
       <td className="px-6 py-4 whitespace-nowrap">
         <div className="text-sm text-dark-900 dark:text-white font-medium">
-          ${product.price.toLocaleString('es-MX', { minimumFractionDigits: 2 })}
+          {formatPrice(product.price)}
         </div>
         {product.comparePrice && (
-          <div className="text-sm text-red-600 line-through">
-            ${product.comparePrice.toLocaleString('es-MX', { minimumFractionDigits: 2 })}
+          <div className="text-sm muted line-through">
+            {formatPrice(product.comparePrice)}
           </div>
         )}
       </td>
@@ -261,13 +199,15 @@ const AdminProducts = () => {
         <div className="flex justify-end space-x-2">
           <button
             onClick={() => handleEditClick(product)}
-            className="text-primary-600 hover:text-primary-900 dark:text-primary-400 dark:hover:text-primary-300"
+            aria-label={`Editar ${product.name}`}
+            className="btn-icon"
           >
             <FiEdit size={18} />
           </button>
           <button
             onClick={() => handleDelete(product.id)}
-            className="text-red-600 hover:text-red-900 dark:text-red-400 dark:hover:text-red-300"
+            aria-label={`Eliminar ${product.name}`}
+            className="btn-icon text-red-600 dark:text-red-400"
           >
             <FiTrash2 size={18} />
           </button>
@@ -319,7 +259,7 @@ const AdminProducts = () => {
           />
         )}
       </div>
-    </div>
+    </>
   );
 };
 

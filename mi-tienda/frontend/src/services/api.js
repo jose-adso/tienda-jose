@@ -20,17 +20,50 @@ api.interceptors.request.use(
   (error) => Promise.reject(error)
 );
 
-// Interceptor para manejar errores 401
+export const saveTokens = ({ accessToken, refreshToken }) => {
+  localStorage.setItem('token', accessToken);
+  if (refreshToken) localStorage.setItem('refreshToken', refreshToken);
+};
+
+export const clearSession = () => {
+  ['token', 'refreshToken', 'user'].forEach((key) => localStorage.removeItem(key));
+};
+
+// Varias peticiones pueden fallar a la vez: todas esperan la misma renovación
+let refreshing = null;
+const refreshAccessToken = () => {
+  refreshing ??= axios
+    .post(`${getApiUrl()}/auth/refresh-token`, { refreshToken: localStorage.getItem('refreshToken') })
+    .then(({ data }) => saveTokens(data.data))
+    .finally(() => {
+      refreshing = null;
+    });
+  return refreshing;
+};
+
+// Si el access token caducó, renovarlo una vez y repetir la petición
 api.interceptors.response.use(
   (response) => response,
-  (error) => {
-    if (error.response?.status === 401) {
-      localStorage.removeItem('token');
-      localStorage.removeItem('user');
-      delete axios.defaults.headers.common['Authorization'];
-      delete api.defaults.headers.common['Authorization'];
-      window.location.href = '/login';
+  async (error) => {
+    const { config, response } = error;
+    const hadSession = Boolean(localStorage.getItem('token'));
+
+    if (response?.status !== 401 || !hadSession || config.url === '/auth/login') {
+      return Promise.reject(error);
     }
+
+    if (!config.retried && localStorage.getItem('refreshToken')) {
+      try {
+        await refreshAccessToken();
+        return api({ ...config, retried: true });
+      } catch (refreshError) {
+        // Un fallo de red o del servidor no significa que la sesión haya caducado
+        if (refreshError.response?.status !== 401) return Promise.reject(error);
+      }
+    }
+
+    clearSession();
+    window.dispatchEvent(new Event('session-expired'));
     return Promise.reject(error);
   }
 );
@@ -43,6 +76,7 @@ export const authService = {
   refreshToken: (refreshToken) => api.post('/auth/refresh-token', { refreshToken }),
   getProfile: () => api.get('/auth/profile'),
   updateProfile: (data) => api.put('/auth/profile', data),
+  changePassword: (data) => api.post('/auth/change-password', data),
   switchRole: (role) => api.post('/auth/switch-role', { role }),
 };
 

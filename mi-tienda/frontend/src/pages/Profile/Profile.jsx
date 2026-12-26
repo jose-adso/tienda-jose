@@ -1,424 +1,209 @@
-'use client';
-
-import { useMemo, useState, useEffect } from 'react';
-import { motion } from 'framer-motion';
-import { FiUser, FiPackage, FiMapPin, FiCreditCard, FiHeart, FiLogOut, FiEdit2, FiSave, FiX } from 'react-icons/fi';
+import { useEffect, useState } from 'react';
+import { Link, useSearchParams } from 'react-router-dom';
+import toast from 'react-hot-toast';
+import ProductCard from '../../components/product/ProductCard';
+import Button from '../../components/ui/Button';
+import Input from '../../components/ui/Input';
+import OrderStatusBadge from '../../components/ui/OrderStatusBadge';
+import PasswordRequirements from '../../components/ui/PasswordRequirements';
 import { useAuth } from '../../context/AuthContext';
 import { useFavorites } from '../../context/FavoritesContext';
 import { useFetch } from '../../hooks/useFetch';
 import { orderService } from '../../services/api';
-import Button from '../../components/ui/Button';
-import Input from '../../components/ui/Input';
-import { getImageUrl } from '../../utils/imageUrl';
-import { getRoleLabel, ROLES } from '../../utils/roles';
-import { ProductCardSkeleton, ProductGridSkeleton } from '../../components/ui/SkeletonLoader';
-import toast from 'react-hot-toast';
+import { formatDate } from '../../utils/orders';
+import { isStrongPassword } from '../../utils/password';
+import { formatPrice } from '../../utils/pricing';
+import { ROLES, getRoleLabel } from '../../utils/roles';
 
-const Profile = () => {
-  const { user, updateUser, switchRole, refreshUser, logout } = useAuth();
-  const { favorites, removeFavorite } = useFavorites();
-  const [activeTab, setActiveTab] = useState('profile');
-  const [editing, setEditing] = useState(false);
-  const [favoriteFilter, setFavoriteFilter] = useState('');
-  const [selectedRole, setSelectedRole] = useState(user?.role || '');
+const ProfileTab = () => {
+  const { user, updateProfile } = useAuth();
+  const [name, setName] = useState(user.name);
+  const [saving, setSaving] = useState(false);
 
-  useEffect(() => {
-    setSelectedRole(user?.role || '');
-  }, [user?.role]);
-
-  // Refrescar el perfil al montar para reflejar el rol actual en la base de datos
-  useEffect(() => {
-    refreshUser();
-  }, []);
-  const [editForm, setEditForm] = useState({
-    name: user?.name || '',
-    email: user?.email || '',
-  });
-
-  const { data: orders, loading } = useFetch();
-
-  const fetchOrders = async () => {
-    await orderService.getMyOrders();
-  };
-
-  const handleEditChange = (e) => {
-    setEditForm({ ...editForm, [e.target.name]: e.target.value });
-  };
-
-  const handleSaveProfile = () => {
-    updateUser(editForm);
-    setEditing(false);
-  };
-
-  const handleSwitchRole = async (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault();
-    if (!selectedRole) return;
-
-    const result = await switchRole(selectedRole);
-    if (result.success) {
-      toast.success(`Rol cambiado a ${getRoleLabel(selectedRole)}`);
-      window.location.reload();
-    } else {
-      toast.error(result.error);
-    }
+    setSaving(true);
+    const result = await updateProfile({ name: name.trim() });
+    setSaving(false);
+    if (result.success) toast.success('Perfil actualizado');
+    else toast.error(result.error);
   };
-
-  const tabs = [
-    { id: 'profile', label: 'Perfil', icon: <FiUser size={18} /> },
-    { id: 'orders', label: 'Pedidos', icon: <FiPackage size={18} /> },
-    { id: 'wishlist', label: 'Favoritos', icon: <FiHeart size={18} /> },
-    { id: 'settings', label: 'Configuración', icon: <FiEdit2 size={18} /> },
-  ];
-
-  const filteredFavorites = useMemo(() => {
-    return favorites.filter((favorite) =>
-      favorite.name.toLowerCase().includes(favoriteFilter.toLowerCase())
-    );
-  }, [favorites, favoriteFilter]);
 
   return (
-    <div className="min-h-screen bg-white dark:bg-dark-950 py-8">
-      <div className="container-custom">
-        <div className="grid grid-cols-1 lg:grid-cols-4 gap-8">
-          {/* Sidebar */}
-          <motion.aside
-            initial={{ opacity: 0, x: -20 }}
-            animate={{ opacity: 1, x: 0 }}
-            className="lg:col-span-1"
-          >
-            <div className="card p-6 space-y-6">
-              {/* User Info */}
-              <div className="text-center">
-                <div className="w-24 h-24 mx-auto rounded-full bg-primary-100 dark:bg-primary-900/30 flex items-center justify-center mb-4">
-                  {user?.avatar ? (
-                    <img
-                      src={user.avatar}
-                      alt={user.name}
-                      className="w-full h-full rounded-full object-cover"
-                    />
-                  ) : (
-                    <span className="text-4xl font-bold text-primary-600 dark:text-primary-400">
-                      {user?.name.charAt(0).toUpperCase()}
-                    </span>
-                  )}
-                </div>
-                <h2 className="text-xl font-semibold">{user?.name}</h2>
-                <p className="text-dark-600 dark:text-dark-400 text-sm">{user?.email}</p>
-                <span className="inline-block mt-2 px-3 py-1 bg-primary-100 dark:bg-primary-900/30 text-primary-800 dark:text-primary-200 text-sm rounded-full">
-                  {getRoleLabel(user?.role)}
-                </span>
-              </div>
+    <form onSubmit={handleSubmit} className="space-y-5 max-w-md">
+      <Input label="Nombre" value={name} onChange={(e) => setName(e.target.value)} minLength={2} maxLength={100} autoComplete="name" required />
+      <Input label="Email" value={user.email} disabled />
+      <p className="muted">
+        Cuenta de {getRoleLabel(user.role).toLowerCase()}
+        {user.createdAt && `, creada el ${formatDate(user.createdAt)}`}
+      </p>
+      <Button type="submit" isLoading={saving} disabled={name.trim() === user.name}>Guardar cambios</Button>
+    </form>
+  );
+};
 
-              {/* Navigation */}
-              <nav className="space-y-1">
-                {tabs.map((tab) => (
-                  <button
-                    key={tab.id}
-                    onClick={() => setActiveTab(tab.id)}
-                    className={`w-full flex items-center gap-3 px-4 py-3 rounded-lg transition-colors ${
-                      activeTab === tab.id
-                        ? 'bg-primary-100 dark:bg-primary-900/30 text-primary-700 dark:text-primary-300'
-                        : 'hover:bg-dark-100 dark:hover:bg-dark-800'
-                    }`}
-                  >
-                    {tab.icon}
-                    {tab.label}
-                  </button>
-                ))}
-              </nav>
+const OrdersTab = () => {
+  const { data, error, fetchData } = useFetch();
+  const [page, setPage] = useState(1);
 
-              {/* Logout */}
-              <button
-                onClick={logout}
-                className="w-full flex items-center gap-3 px-4 py-3 rounded-lg text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-900/20 transition-colors"
-              >
-                <FiLogOut size={18} />
-                Cerrar Sesión
-              </button>
-            </div>
-          </motion.aside>
+  const load = () => fetchData(orderService.getMyOrders, { page }).catch(() => {});
 
-          {/* Main Content */}
-          <motion.div
-            initial={{ opacity: 0, x: 20 }}
-            animate={{ opacity: 1, x: 0 }}
-            className="lg:col-span-3"
-          >
-            {/* Profile Tab */}
-            {activeTab === 'profile' && (
-              <div className="card p-6">
-                <div className="flex justify-between items-center mb-6">
-                  <h2 className="text-xl font-semibold">Información Personal</h2>
-                  {!editing && (
-                    <Button variant="secondary" icon={<FiEdit2 />} onClick={() => setEditing(true)}>
-                      Editar
-                    </Button>
-                  )}
-                </div>
+  useEffect(() => {
+    load();
+  }, [page]);
 
-                {editing ? (
-                  <div className="space-y-4 max-w-md">
-                    <Input
-                      label="Nombre"
-                      name="name"
-                      value={editForm.name}
-                      onChange={handleEditChange}
-                    />
-                    <Input
-                      label="Email"
-                      name="email"
-                      type="email"
-                      value={editForm.email}
-                      onChange={handleEditChange}
-                      disabled
-                    />
-                    <div className="flex gap-3">
-                      <Button onClick={handleSaveProfile} icon={<FiSave />}>
-                        Guardar
-                      </Button>
-                      <Button variant="secondary" icon={<FiX />} onClick={() => setEditing(false)}>
-                        Cancelar
-                      </Button>
-                    </div>
-                  </div>
-                ) : (
-                  <div className="space-y-4">
-                    <div>
-                      <label className="text-sm text-dark-600 dark:text-dark-400">Nombre</label>
-                      <p className="font-medium">{user?.name}</p>
-                    </div>
-                    <div>
-                      <label className="text-sm text-dark-600 dark:text-dark-400">Email</label>
-                      <p className="font-medium">{user?.email}</p>
-                    </div>
-                    <div>
-                      <label className="text-sm text-dark-600 dark:text-dark-400">Rol</label>
-                      <p className="font-medium">
-                        {user?.role === 'ADMIN' ? 'Administrador' : 'Cliente'}
-                      </p>
-                    </div>
-                    <div>
-                      <label className="text-sm text-dark-600 dark:text-dark-400">Miembro desde</label>
-                      <p className="font-medium">
-                        {new Date(user?.createdAt).toLocaleDateString('es-MX')}
-                      </p>
-                    </div>
-                  </div>
-                )}
-              </div>
-            )}
-
-            {/* Orders Tab */}
-            {activeTab === 'orders' && (
-              <div>
-                <h2 className="text-xl font-semibold mb-6">Mis Pedidos</h2>
-                {loading ? (
-                  <ProductGridSkeleton count={4} />
-                ) : orders?.orders?.length === 0 ? (
-                  <div className="card p-8 text-center">
-                    <FiPackage size={48} className="mx-auto text-dark-400 mb-4" />
-                    <h3 className="text-lg font-medium mb-2">No tienes pedidos</h3>
-                    <p className="text-dark-600 dark:text-dark-400 mb-6">
-                      ¡Explora nuestra tienda y realiza tu primera compra!
-                    </p>
-                    <Button as="a" href="/shop">
-                      Ir a la tienda
-                    </Button>
-                  </div>
-                ) : (
-                  <div className="space-y-4">
-                    {orders?.orders?.map((order) => (
-                      <motion.div
-                        key={order.id}
-                        initial={{ opacity: 0, y: 10 }}
-                        animate={{ opacity: 1, y: 0 }}
-                        className="card p-6"
-                      >
-                        <div className="flex justify-between items-start mb-4">
-                          <div>
-                            <p className="font-semibold">Pedido #{order.orderNumber}</p>
-                            <p className="text-sm text-dark-600 dark:text-dark-400">
-                              {new Date(order.createdAt).toLocaleDateString('es-MX')}
-                            </p>
-                          </div>
-                          <span
-                            className={`px-3 py-1 rounded-full text-sm font-medium ${
-                              order.status === 'DELIVERED'
-                                ? 'bg-green-100 dark:bg-green-900/30 text-green-700 dark:text-green-300'
-                                : order.status === 'CANCELLED'
-                                ? 'bg-red-100 dark:bg-red-900/30 text-red-700 dark:text-red-300'
-                                : 'bg-primary-100 dark:bg-primary-900/30 text-primary-700 dark:text-primary-300'
-                            }`}
-                          >
-                            {order.status}
-                          </span>
-                        </div>
-                        <div className="space-y-2">
-                          {order.items.map((item) => (
-                            <div
-                              key={item.id}
-                              className="flex items-center gap-3 text-sm"
-                            >
-                              <img
-                                src={item.product.images?.[0] || '/placeholder.jpg'}
-                                alt={item.product.name}
-                                className="w-10 h-10 rounded object-cover"
-                              />
-                              <span className="flex-1">{item.product.name}</span>
-                              <span className="text-dark-600 dark:text-dark-400">
-                                x{item.quantity}
-                              </span>
-                              <span className="font-medium">
-                                ${(item.price * item.quantity).toFixed(2)}
-                              </span>
-                            </div>
-                          ))}
-                        </div>
-                        <div className="flex justify-end mt-4 pt-4 border-t border-dark-200 dark:border-dark-800">
-                          <p className="font-bold">
-                            Total: ${order.total.toLocaleString('es-MX', {
-                              minimumFractionDigits: 2,
-                            })}
-                          </p>
-                        </div>
-                      </motion.div>
-                    ))}
-                  </div>
-                )}
-              </div>
-            )}
-
-            {/* Wishlist Tab */}
-            {activeTab === 'wishlist' && (
-              <div className="space-y-4">
-                <div className="flex items-center justify-between gap-4 mb-2">
-                  <div>
-                    <h2 className="text-xl font-semibold">Favoritos</h2>
-                    <p className="text-sm text-dark-600 dark:text-dark-400">
-                      {filteredFavorites.length} de {favorites.length} producto(s) guardado(s)
-                    </p>
-                  </div>
-                  <div className="max-w-xs w-full">
-                    <input
-                      type="text"
-                      value={favoriteFilter}
-                      onChange={(e) => setFavoriteFilter(e.target.value)}
-                      placeholder="Filtrar favoritos"
-                      className="w-full px-3 py-2 border border-dark-300 dark:border-dark-700 rounded-lg bg-white dark:bg-dark-800 text-sm text-dark-900 dark:text-white"
-                    />
-                  </div>
-                </div>
-
-                {favorites.length === 0 ? (
-                  <div className="card p-8 text-center">
-                    <FiHeart size={48} className="mx-auto text-dark-400 mb-4" />
-                    <h3 className="text-lg font-medium mb-2">Lista de deseos vacía</h3>
-                    <p className="text-dark-600 dark:text-dark-400 mb-6">
-                      Guarda tus productos favoritos aquí
-                    </p>
-                    <Button as="a" href="/shop">
-                      Explorar productos
-                    </Button>
-                  </div>
-                ) : filteredFavorites.length === 0 ? (
-                  <div className="card p-8 text-center">
-                    <FiHeart size={48} className="mx-auto text-dark-400 mb-4" />
-                    <h3 className="text-lg font-medium mb-2">No hay favoritos que coincidan</h3>
-                    <p className="text-dark-600 dark:text-dark-400 mb-6">
-                      Prueba con otro término de búsqueda.
-                    </p>
-                  </div>
-                ) : (
-                  <div className="space-y-3">
-                    {filteredFavorites.map((favorite) => (
-                      <motion.div
-                        key={favorite.id}
-                        initial={{ opacity: 0, y: 10 }}
-                        animate={{ opacity: 1, y: 0 }}
-                        className="card p-4 flex items-center gap-4"
-                      >
-                        <img
-                          src={getImageUrl(favorite.images?.[0]) || '/placeholder.jpg'}
-                          alt={favorite.name}
-                          className="w-20 h-20 rounded-lg object-cover"
-                        />
-                        <div className="flex-1">
-                          <p className="font-semibold">{favorite.name}</p>
-                          <p className="text-sm text-dark-600 dark:text-dark-400">
-                            ${favorite.price.toLocaleString('es-MX', { minimumFractionDigits: 2 })}
-                          </p>
-                        </div>
-                        <div className="flex items-center gap-2">
-                          <Button as="a" href={`/product/${favorite.slug}`} size="sm">
-                            Ver producto
-                          </Button>
-                          <Button
-                            variant="outline"
-                            size="sm"
-                            onClick={() => removeFavorite(favorite.id)}
-                          >
-                            Quitar
-                          </Button>
-                        </div>
-                      </motion.div>
-                    ))}
-                  </div>
-                )}
-              </div>
-            )}
-
-            {/* Settings Tab */}
-            {activeTab === 'settings' && (
-             <div className="space-y-6">
-               {user?.role === 'SUPERADMIN' && (
-                 <div className="card p-6">
-                   <h2 className="text-xl font-semibold mb-4">Cambiar rol activo</h2>
-                   <p className="text-sm text-dark-600 dark:text-dark-400 mb-4">
-                     Cambia tu rol para explorar la aplicación con diferentes permisos.
-                   </p>
-                   <form onSubmit={handleSwitchRole} className="space-y-4 max-w-xs">
-                     <div>
-                       <label className="block text-sm font-medium text-dark-700 dark:text-dark-300 mb-1">
-                         Rol actual: {getRoleLabel(user?.role)}
-                       </label>
-                       <select
-                         value={selectedRole}
-                         onChange={(e) => setSelectedRole(e.target.value)}
-                         className="input w-full"
-                       >
-                         {ROLES.map((role) => (
-                           <option key={role} value={role}>
-                             {getRoleLabel(role)}
-                           </option>
-                         ))}
-                       </select>
-                     </div>
-                     <Button type="submit">Cambiar rol</Button>
-                   </form>
-                 </div>
-               )}
-
-                <div className="card p-6">
-                  <h2 className="text-xl font-semibold mb-4">Cambiar Contraseña</h2>
-                  <div className="space-y-4 max-w-md">
-                    <Input label="Contraseña actual" type="password" />
-                    <Input label="Nueva contraseña" type="password" />
-                    <Input label="Confirmar contraseña" type="password" />
-                    <Button>Actualizar contraseña</Button>
-                  </div>
-                </div>
-
-                <div className="card p-6">
-                  <h2 className="text-xl font-semibold mb-4 text-red-600 dark:text-red-400">
-                    Zona de peligro
-                  </h2>
-                  <Button variant="danger">Eliminar cuenta</Button>
-                </div>
-              </div>
-            )}
-          </motion.div>
-        </div>
+  if (error) {
+    return (
+      <div className="card p-8 text-center">
+        <p className="mb-4">{error}</p>
+        <Button onClick={load}>Reintentar</Button>
       </div>
+    );
+  }
+  if (!data) return <p className="muted">Cargando pedidos…</p>;
+
+  const { orders, pagination } = data.data;
+  if (orders.length === 0) {
+    return (
+      <div className="card p-8 text-center">
+        <p className="mb-4">Aún no has hecho ningún pedido.</p>
+        <Button to="/shop">Ver productos</Button>
+      </div>
+    );
+  }
+
+  return (
+    <>
+      <ul className="divide-y border-y">
+        {orders.map((order) => (
+          <li key={order.id}>
+            <Link to={`/orders/${order.id}`} className="flex flex-wrap items-center justify-between gap-x-6 gap-y-2 py-5 group">
+              <div className="flex-1 min-w-[200px]">
+                <p className="font-semibold group-hover:underline underline-offset-4">{formatDate(order.createdAt)}</p>
+                <p className="muted line-clamp-1">{order.items.map((item) => item.product.name).join(', ')}</p>
+              </div>
+              <OrderStatusBadge status={order.status} />
+              <p className="font-bold tabular-nums">{formatPrice(order.total)}</p>
+            </Link>
+          </li>
+        ))}
+      </ul>
+      {pagination.totalPages > 1 && (
+        <nav aria-label="Paginación" className="flex items-center justify-center gap-4 mt-8">
+          <Button variant="outline" onClick={() => setPage(page - 1)} disabled={!pagination.hasPrevPage}>Anterior</Button>
+          <span className="tabular-nums">Página {page} de {pagination.totalPages}</span>
+          <Button variant="outline" onClick={() => setPage(page + 1)} disabled={!pagination.hasNextPage}>Siguiente</Button>
+        </nav>
+      )}
+    </>
+  );
+};
+
+const WishlistTab = () => {
+  const { favorites } = useFavorites();
+
+  if (favorites.length === 0) {
+    return (
+      <div className="card p-8 text-center">
+        <p className="mb-4">Guarda productos con el corazón y aparecerán aquí.</p>
+        <Button to="/shop">Ver productos</Button>
+      </div>
+    );
+  }
+
+  return (
+    <div className="grid grid-cols-2 xl:grid-cols-3 gap-x-4 gap-y-8 md:gap-x-6">
+      {favorites.map((favorite) => (
+        <ProductCard key={favorite.id} product={favorite} />
+      ))}
+    </div>
+  );
+};
+
+const emptyPasswords = { currentPassword: '', newPassword: '', confirm: '' };
+
+const SecurityTab = () => {
+  const { user, changePassword, switchRole } = useAuth();
+  const [form, setForm] = useState(emptyPasswords);
+  const [saving, setSaving] = useState(false);
+
+  const handleChange = (e) => setForm({ ...form, [e.target.name]: e.target.value });
+  const mismatch = form.confirm && form.confirm !== form.newPassword;
+
+  const handleSubmit = async (e) => {
+    e.preventDefault();
+    setSaving(true);
+    const result = await changePassword({ currentPassword: form.currentPassword, newPassword: form.newPassword });
+    setSaving(false);
+    if (!result.success) return toast.error(result.error);
+    setForm(emptyPasswords);
+    toast.success('Contraseña actualizada. Cerramos tus otras sesiones.');
+  };
+
+  const handleRole = async (e) => {
+    const result = await switchRole(e.target.value);
+    if (result.success) toast.success(`Ahora usas el rol ${getRoleLabel(result.user.role)}`);
+    else toast.error(result.error);
+  };
+
+  return (
+    <div className="space-y-12 max-w-md">
+      <form onSubmit={handleSubmit} className="space-y-5">
+        <h2 className="heading-3">Cambiar contraseña</h2>
+        <Input label="Contraseña actual" type="password" name="currentPassword" value={form.currentPassword} onChange={handleChange} autoComplete="current-password" required />
+        <div>
+          <Input label="Nueva contraseña" type="password" name="newPassword" value={form.newPassword} onChange={handleChange} maxLength={72} autoComplete="new-password" required />
+          {form.newPassword && <PasswordRequirements password={form.newPassword} />}
+        </div>
+        <Input label="Repite la nueva contraseña" type="password" name="confirm" value={form.confirm} onChange={handleChange} autoComplete="new-password" error={mismatch ? 'Las contraseñas no coinciden' : ''} required />
+        <Button type="submit" isLoading={saving} disabled={!form.currentPassword || !isStrongPassword(form.newPassword) || form.confirm !== form.newPassword}>
+          Cambiar contraseña
+        </Button>
+      </form>
+
+      {user.canSwitchRole && (
+        <div>
+          <h2 className="heading-3 mb-2">Probar con otro rol</h2>
+          <p className="muted mb-4">Mira la tienda con los permisos de otro rol. Puedes volver al tuyo desde aquí.</p>
+          <select aria-label="Rol activo" className="input" value={user.role} onChange={handleRole}>
+            {ROLES.map((role) => (
+              <option key={role} value={role}>{getRoleLabel(role)}</option>
+            ))}
+          </select>
+        </div>
+      )}
+    </div>
+  );
+};
+
+const tabs = {
+  profile: { label: 'Datos', Content: ProfileTab },
+  orders: { label: 'Pedidos', Content: OrdersTab },
+  wishlist: { label: 'Favoritos', Content: WishlistTab },
+  security: { label: 'Seguridad', Content: SecurityTab },
+};
+
+const Profile = () => {
+  const [searchParams] = useSearchParams();
+  const activeTab = tabs[searchParams.get('tab')] ? searchParams.get('tab') : 'profile';
+  const { Content } = tabs[activeTab];
+
+  return (
+    <div className="container-custom py-8 md:py-12">
+      <h1 className="heading-2 mb-6">Mi cuenta</h1>
+      <nav aria-label="Mi cuenta" className="flex gap-6 mb-8 border-b overflow-x-auto">
+        {Object.entries(tabs).map(([id, { label }]) => (
+          <Link
+            key={id}
+            to={`/profile?tab=${id}`}
+            aria-current={activeTab === id ? 'page' : undefined}
+            className={`py-3 -mb-px border-b-2 font-semibold ${activeTab === id ? '!border-primary-600' : '!border-transparent muted hover:text-dark-900 dark:hover:text-white'}`}
+          >
+            {label}
+          </Link>
+        ))}
+      </nav>
+      <Content />
     </div>
   );
 };

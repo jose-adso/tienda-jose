@@ -7,6 +7,7 @@ import {
   updateUserRole,
 } from '../controllers/userController.js';
 import { authenticate, authorize } from '../middleware/authMiddleware.js';
+import { userUpdateValidations, validate } from '../utils/validators.js';
 
 const router = Router();
 
@@ -19,7 +20,7 @@ router.get('/', authorize('ADMINISTRADOR', 'SUPERADMIN'), getUsers);
 router.get('/:id', authorize('ADMINISTRADOR', 'SUPERADMIN'), getUserById);
 
 // Actualizar usuario
-router.put('/:id', authorize('ADMINISTRADOR', 'SUPERADMIN'), updateUser);
+router.put('/:id', authorize('ADMINISTRADOR', 'SUPERADMIN'), userUpdateValidations, validate, updateUser);
 
 // Eliminar usuario
 router.delete('/:id', authorize('ADMINISTRADOR', 'SUPERADMIN'), deleteUser);

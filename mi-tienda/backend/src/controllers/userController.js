@@ -1,25 +1,36 @@
 import prisma from '../config/db.js';
 import { logger } from '../utils/logger.js';
+import { contains, getPagination, paginationMeta } from '../utils/query.js';
+
+// Un administrador no puede modificar, eliminar ni crear superadministradores
+const rejectSuperAdminChange = (req, res, ...roles) => {
+  if (req.user.role === 'SUPERADMIN' || !roles.includes('SUPERADMIN')) return false;
+  res.status(403).json({
+    success: false,
+    message: 'Solo un superadministrador puede gestionar superadministradores',
+  });
+  return true;
+};
 
 // Admin: Obtener todos los usuarios
 export const getUsers = async (req, res, next) => {
   try {
-    const { page = 1, limit = 20, search } = req.query;
-    const skip = (parseInt(page) - 1) * parseInt(limit);
+    const { search } = req.query;
+    const pagination = getPagination(req.query, 20);
 
     const where = {};
     if (search) {
       where.OR = [
-        { name: { contains: search, mode: 'insensitive' } },
-        { email: { contains: search, mode: 'insensitive' } },
+        { name: contains(search) },
+        { email: contains(search) },
       ];
     }
 
     const [users, total] = await Promise.all([
       prisma.user.findMany({
         where,
-        skip,
-        take: parseInt(limit),
+        skip: pagination.skip,
+        take: pagination.limit,
         orderBy: { createdAt: 'desc' },
         select: {
           id: true,
@@ -36,20 +47,11 @@ export const getUsers = async (req, res, next) => {
       prisma.user.count({ where }),
     ]);
 
-    const totalPages = Math.ceil(total / limit);
-
     res.status(200).json({
       success: true,
       data: {
         users,
-        pagination: {
-          page: parseInt(page),
-          limit: parseInt(limit),
-          total,
-          totalPages,
-          hasNextPage: page < totalPages,
-          hasPrevPage: page > 1,
-        },
+        pagination: paginationMeta(pagination, total),
       },
     });
   } catch (error) {
@@ -117,7 +119,8 @@ export const getUserById = async (req, res, next) => {
 export const updateUser = async (req, res, next) => {
   try {
     const { id } = req.params;
-    const { name, email, role, avatar } = req.body;
+    // El rol se cambia solo con PATCH /:id/role
+    const { name, email, avatar } = req.body;
 
     // Verificar si el usuario existe
     const existingUser = await prisma.user.findUnique({
@@ -130,6 +133,8 @@ export const updateUser = async (req, res, next) => {
         message: 'Usuario no encontrado',
       });
     }
+
+    if (rejectSuperAdminChange(req, res, existingUser.role)) return;
 
     // Si se cambia el email, verificar que no exista
     if (email && email !== existingUser.email) {
@@ -150,7 +155,6 @@ export const updateUser = async (req, res, next) => {
       data: {
         ...(name && { name }),
         ...(email && { email }),
-        ...(role && { role }),
         ...(avatar && { avatar }),
       },
       select: {
@@ -200,6 +204,8 @@ export const deleteUser = async (req, res, next) => {
       });
     }
 
+    if (rejectSuperAdminChange(req, res, user.role)) return;
+
     await prisma.user.delete({
       where: { id },
     });
@@ -222,7 +228,7 @@ export const updateUserRole = async (req, res, next) => {
     const { id } = req.params;
     const { role } = req.body;
 
-    const normalizedRole = role?.toUpperCase().replace(/-/g, '_');
+    const normalizedRole = String(role).toUpperCase().replace(/-/g, '_');
     const validRoles = ['SUPERADMIN', 'ADMINISTRADOR', 'VENDEDOR', 'USUARIO', 'CLIENTE'];
     if (!validRoles.includes(normalizedRole)) {
       return res.status(400).json({
@@ -231,28 +237,34 @@ export const updateUserRole = async (req, res, next) => {
       });
     }
 
-    const isSuperAdmin = req.user?.role === 'SUPERADMIN';
+    const targetUser = await prisma.user.findUnique({
+      where: { id },
+      select: { id: true, role: true },
+    });
 
-    if (id === req.user.id && normalizedRole === 'USUARIO' && ['ADMINISTRADOR', 'SUPERADMIN'].includes(req.user.role) && !isSuperAdmin) {
-      const adminCount = await prisma.user.count({
-        where: { role: { in: ['ADMINISTRADOR', 'SUPERADMIN'] } },
+    if (!targetUser) {
+      return res.status(404).json({
+        success: false,
+        message: 'Usuario no encontrado',
       });
+    }
+
+    if (rejectSuperAdminChange(req, res, targetUser.role, normalizedRole)) return;
+
+    const adminRoles = ['ADMINISTRADOR', 'SUPERADMIN'];
+    if (adminRoles.includes(targetUser.role) && !adminRoles.includes(normalizedRole)) {
+      const adminCount = await prisma.user.count({ where: { role: { in: adminRoles } } });
 
       if (adminCount <= 1) {
         return res.status(400).json({
           success: false,
-          message: 'No puedes cambiar tu rol a USER siendo el último administrador',
+          message: 'No puedes quitar el rol al último administrador',
         });
       }
     }
 
     const companyMember = await prisma.companyMember.findFirst({
       where: { userId: id, isActive: true },
-    });
-
-    const targetUser = await prisma.user.findUnique({
-      where: { id },
-      select: { id: true, role: true },
     });
 
     if (companyMember) {

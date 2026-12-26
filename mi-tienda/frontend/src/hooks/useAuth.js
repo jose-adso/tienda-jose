@@ -6,7 +6,7 @@ import { ROLES, roleLabels } from '../utils/roles';
 import toast from 'react-hot-toast';
 
 export const useAuthActions = () => {
-  const { login, register, logout, switchRole, isAuthenticated, user, loading } = useAuth();
+  const { login, register, logout, switchRole, isAuthenticated, user } = useAuth();
 
   const handleLogin = useCallback(
     async (email, password) => {
@@ -61,7 +61,6 @@ export const useAuthActions = () => {
   return {
     isAuthenticated,
     user,
-    loading,
     ROLES,
     login: handleLogin,
     register: handleRegister,

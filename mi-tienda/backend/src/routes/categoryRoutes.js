@@ -7,7 +7,7 @@ import {
   deleteCategory,
 } from '../controllers/categoryController.js';
 import { authenticate, authorize } from '../middleware/authMiddleware.js';
-import { categoryValidations } from '../utils/validators.js';
+import { categoryValidations, validate } from '../utils/validators.js';
 
 const router = Router();
 
@@ -18,10 +18,10 @@ router.get('/', getCategories);
 router.get('/slug/:slug', getCategoryBySlug);
 
 // Crear categoría (admin)
-router.post('/', authenticate, authorize('ADMINISTRADOR', 'SUPERADMIN'), categoryValidations, createCategory);
+router.post('/', authenticate, authorize('ADMINISTRADOR', 'SUPERADMIN'), categoryValidations, validate, createCategory);
 
 // Actualizar categoría (admin)
-router.put('/:id', authenticate, authorize('ADMINISTRADOR', 'SUPERADMIN'), categoryValidations, updateCategory);
+router.put('/:id', authenticate, authorize('ADMINISTRADOR', 'SUPERADMIN'), categoryValidations, validate, updateCategory);
 
 // Eliminar categoría (admin)
 router.delete('/:id', authenticate, authorize('ADMINISTRADOR', 'SUPERADMIN'), deleteCategory);

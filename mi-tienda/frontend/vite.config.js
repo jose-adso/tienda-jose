@@ -26,7 +26,6 @@ export default defineConfig(({ mode }) => {
       port: 5173,
       host: '0.0.0.0',
       strictPort: true,
-      allowedHosts: 'all',
       hmr: {
         protocol: 'ws',
         host: hmrHost,

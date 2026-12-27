@@ -156,7 +156,7 @@ describe('recorridos por rol', { concurrency: 3 }, () => {
     await page.getByRole('alert').getByText('Entra con tu contraseña').waitFor();
   });
 
-  for (const role of ['CLIENTE', 'USUARIO', 'VENDEDOR']) {
+  for (const role of ['CLIENTE', 'USUARIO']) {
     it(`${role}: compra, pero no ve ni abre el panel`, async (t) => {
       const page = await stack.openPage(t, await stack.createUser(role));
       await page.goto('/');
@@ -188,14 +188,20 @@ describe('recorridos por rol', { concurrency: 3 }, () => {
     await page.goto('/admin');
     await page.locator('svg[role=img]').waitFor();
 
+    // Con clics, como se usa de verdad: cambiar de sección no debe recargar ni romper el panel
+    for (const name of ['Pedidos', 'Mis ventas', 'Productos', 'Usuarios', 'Resumen']) {
+      await page.locator('nav[aria-label=Administración]').getByRole('link', { name }).click();
+      await page.getByRole('heading', { level: 1, name }).waitFor();
+    }
+
     await page.goto('/admin/orders');
     await page.fill('input[type=search]', buyer.user.email);
     await page.keyboard.press('Enter');
     await page.waitForFunction(() => document.querySelectorAll('tbody tr').length === 1);
     await page.locator('tbody button[aria-expanded]').click();
     await page.getByText('Calle 10 # 43-12').waitFor();
-    await page.locator('tbody select').selectOption('SHIPPED');
-    await page.getByText('Pedido: enviado').waitFor();
+    assert.equal(await page.locator('tbody select').count(), 0); // solo consulta
+    await page.getByText('Vende: la tienda').waitFor();
 
     await page.goto('/admin/products');
     await page.getByRole('button', { name: 'Agregar producto' }).click();
@@ -233,6 +239,54 @@ describe('recorridos por rol', { concurrency: 3 }, () => {
     assert.deepEqual(page.crashes, []);
   });
 
+  it('VENDEDOR: publica, ve solo sus ventas y actualiza el envío que siguen cliente y administrador', async (t) => {
+    const [seller, other, buyer] = [await stack.createUser('VENDEDOR'), await stack.createUser('VENDEDOR'), await stack.createUser('USUARIO')];
+    const { categories } = await stack.api('GET', '/categories');
+    const publish = async ({ tokens }, name, slug) =>
+      (await stack.api('POST', '/products', {
+        token: tokens.accessToken,
+        body: { name, slug, description: 'Producto de prueba', price: 50000, stock: 5, images: [], categoryId: categories[0].id },
+      })).product.id;
+    const ids = [await publish(seller, 'Mochila propia', 'mochila-propia'), await publish(other, 'Gorra ajena', 'gorra-ajena')];
+    const { order } = await stack.api('POST', '/orders', {
+      token: buyer.tokens.accessToken,
+      body: { items: ids.map((productId) => ({ productId, quantity: 1 })), shippingAddress: { name: 'Eva', ...ADDRESS }, paymentMethod: 'cash_on_delivery' },
+    });
+
+    const page = await stack.openPage(t, seller);
+    await page.goto('/');
+    await page.getByRole('button', { name: 'Mi cuenta' }).click();
+    await page.getByRole('link', { name: 'Mis ventas' }).first().click();
+    await page.waitForURL(/\/admin\/sales$/);
+    await page.locator('tbody').getByText('Mochila propia').waitFor();
+    assert.equal(await page.getByText('Gorra ajena').count(), 0);
+    assert.deepEqual(await page.locator('nav[aria-label=Administración] a').allTextContents(), ['Mis ventas', 'Productos']);
+    await page.locator('tbody select').selectOption('OUT_FOR_DELIVERY');
+    await page.getByText('Envío: en reparto').waitFor();
+    for (const path of ['/admin', '/admin/orders', '/admin/users']) {
+      await page.goto(path);
+      await page.waitForURL(/\/admin\/sales$/);
+    }
+    await page.goto('/admin/products');
+    await page.locator('tr', { hasText: 'Mochila propia' }).getByText('1 unidad').waitFor();
+    assert.equal(await page.locator('tbody tr').count(), 1);
+    await page.getByRole('button', { name: 'Agregar producto' }).click();
+    await page.locator('[role=dialog] [name=categoryId]').waitFor();
+    assert.equal(await page.getByLabel('Nombre de la nueva categoría').count(), 0);
+
+    const client = await stack.openPage(t, buyer);
+    await client.goto(`/orders/${order.id}`);
+    await client.locator('li', { hasText: 'Mochila propia' }).getByText('En reparto').waitFor();
+    await client.locator('li', { hasText: 'Gorra ajena' }).getByText('Pendiente').waitFor();
+    assert.equal(await client.getByRole('button', { name: 'Cancelar pedido' }).count(), 0);
+
+    const admin = await stack.openPage(t, await stack.createUser('ADMINISTRADOR'));
+    await admin.goto('/admin/orders');
+    await admin.locator('tr', { hasText: buyer.user.email }).locator('li', { hasText: 'Mochila propia' }).getByText('En reparto').waitFor();
+    assert.equal(await admin.locator('tbody select').count(), 0);
+    assert.deepEqual([...page.crashes, ...client.crashes, ...admin.crashes], []);
+  });
+
   it('SUPERADMIN: asigna cualquier rol, y puede probar otro y volver', async (t) => {
     const target = await stack.createUser('USUARIO');
     const { tokens, user } = await stack.api('POST', '/auth/login', { body: { identifier: 'root@e2e.local', password: PASSWORD } });
@@ -266,10 +320,22 @@ describe('recorridos por rol', { concurrency: 3 }, () => {
       const { orders } = await stack.api('GET', '/orders/my-orders', { token: session.tokens.accessToken });
       const visitor = await stack.openPage(t, null, { theme });
       const page = await stack.openPage(t, session, { theme });
+      const seller = await stack.createUser('VENDEDOR');
+      const vendor = await stack.openPage(t, seller, { theme });
+      const { categories } = await stack.api('GET', '/categories');
+      const { product } = await stack.api('POST', '/products', {
+        token: seller.tokens.accessToken,
+        body: { name: 'Bufanda', slug: `bufanda-${theme}`, description: 'Producto de prueba', price: 50000, stock: 5, images: [], categoryId: categories[0].id },
+      });
+      await stack.api('POST', '/orders', {
+        token: session.tokens.accessToken,
+        body: { items: [{ productId: product.id, quantity: 1 }], shippingAddress: { name: 'Eva', ...ADDRESS }, paymentMethod: 'cash_on_delivery' },
+      });
       await addToCart(page, 'nike-air-max-90');
       const routes = [
         [visitor, ['/', '/shop', '/product/nike-air-max-90', '/cart', '/login', '/register']],
-        [page, ['/checkout', `/orders/${orders[0].id}`, '/profile', '/profile?tab=addresses', '/profile?tab=orders', '/profile?tab=security', '/admin', '/admin/orders', '/admin/products', '/admin/users']],
+        [page, ['/checkout', `/orders/${orders[0].id}`, '/profile', '/profile?tab=addresses', '/profile?tab=orders', '/profile?tab=security', '/admin', '/admin/orders', '/admin/sales', '/admin/products', '/admin/users']],
+        [vendor, ['/admin/sales', '/admin/products']],
       ];
       const problems = [];
       for (const [tab, paths] of routes) {
@@ -288,7 +354,7 @@ describe('recorridos por rol', { concurrency: 3 }, () => {
         }
       }
       assert.deepEqual(problems, []);
-      assert.deepEqual([...visitor.crashes, ...page.crashes], []);
+      assert.deepEqual([...visitor.crashes, ...page.crashes, ...vendor.crashes], []);
     });
   }
 });

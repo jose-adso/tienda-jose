@@ -5,6 +5,7 @@ import {
   createOrder,
   cancelOrder,
   getAllOrders,
+  getMySales,
   updateOrderStatus,
 } from '../controllers/orderController.js';
 import { authenticate, authorize } from '../middleware/authMiddleware.js';
@@ -18,7 +19,10 @@ router.use(authenticate);
 // Obtener mis órdenes
 router.get('/my-orders', getMyOrders);
 
-// Todas las órdenes (admin). Debe ir antes de /:id
+// Mis ventas (quien sube productos). Debe ir antes de /:id
+router.get('/sales', authorize('VENDEDOR', 'ADMINISTRADOR', 'SUPERADMIN'), getMySales);
+
+// Todas las órdenes, solo consulta (admin). Debe ir antes de /:id
 router.get('/all', authorize('ADMINISTRADOR', 'SUPERADMIN'), getAllOrders);
 
 // Obtener una orden por ID (solo mis órdenes)
@@ -30,7 +34,7 @@ router.post('/', orderValidations, validate, createOrder);
 // Cancelar orden
 router.patch('/:id/cancel', cancelOrder);
 
-// Actualizar estado (admin)
-router.patch('/:id/status', authorize('ADMINISTRADOR', 'SUPERADMIN'), updateOrderStatus);
+// Actualizar el envío de los productos propios
+router.patch('/:id/status', authorize('VENDEDOR', 'ADMINISTRADOR', 'SUPERADMIN'), updateOrderStatus);
 
 export default router;

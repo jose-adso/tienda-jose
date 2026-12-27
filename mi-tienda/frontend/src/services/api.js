@@ -83,6 +83,7 @@ export const authService = {
 // Product Service
 export const productService = {
   getAll: (params, config = {}) => api.get('/products', { params, ...config }),
+  getMine: (params) => api.get('/products/mine', { params }),
   getBySlug: (slug, config = {}) => api.get(`/products/slug/${slug}`, config),
   getById: (id, config = {}) => api.get(`/products/${id}`, config),
   create: (data) => api.post('/products', data),
@@ -114,6 +115,7 @@ export const orderService = {
   create: (data) => api.post('/orders', data),
   cancel: (id) => api.patch(`/orders/${id}/cancel`),
   getAll: (params, config = {}) => api.get('/orders/all', { params, ...config }),
+  getSales: (params, config = {}) => api.get('/orders/sales', { params, ...config }),
   updateStatus: (id, status) => api.patch(`/orders/${id}/status`, { status }),
 };
 

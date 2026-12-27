@@ -2,6 +2,21 @@
 
 ## Sin publicar
 
+### Añadido
+- Vendedores: cada uno publica sus productos y ve solo sus ventas, con unidades e ingresos por producto.
+- El envío se sigue por producto, con el estado nuevo «En reparto». El cliente ve el de cada uno.
+- Si un vendedor cancela su parte, el stock vuelve y el cliente deja de pagarla.
+- Los administradores ven quién vende y cómo va cada envío.
+
+### Cambiado
+- **Los administradores ya no cambian el estado de los pedidos**, salvo de los productos que ellos publican.
+- Al actualizar una base existente, después de `npx prisma db push` hay que copiar el estado a los productos una sola vez: `UPDATE "OrderItem" SET "status" = (SELECT "status" FROM "Order" WHERE "Order"."id" = "OrderItem"."orderId");`
+
+### Corregido
+- El panel se quedaba en blanco al cambiar de sección en navegadores recientes, como Brave.
+
+## 26 de diciembre de 2026: pesos colombianos (`7d788b9`)
+
 ### Cambiado
 - Precios en pesos colombianos (COP), sin centavos: la API rechaza precios con decimales.
 - IVA del 19 % (antes 16 %), envío de $15.000 y gratis si el subtotal supera $200.000.

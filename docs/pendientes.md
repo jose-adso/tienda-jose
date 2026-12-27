@@ -3,7 +3,7 @@
 ## Decisiones del negocio
 
 1. **Precios, IVA y envío definitivos.** Los precios de ejemplo, el envío ($15.000) y el envío gratis (desde $200.000) son provisionales. El IVA es el general del 19 % y se suma al pagar; falta confirmar con contabilidad la tarifa de cada producto y si el precio publicado debe incluirlo ya. Se cambia en `backend/src/controllers/orderController.js` y `frontend/src/utils/pricing.js`.
-2. **Qué puede hacer VENDEDOR.** Tiene permisos definidos, pero sin efecto. O se le abren productos y pedidos, o se elimina el rol.
+2. **Cobro y envío con varios vendedores.** El cliente hace un solo pago y paga un solo envío aunque compre a varios. Falta decidir cómo se reparten.
 3. **USUARIO y CLIENTE son equivalentes.** Se puede dejar solo uno.
 4. **Imágenes en Git.** `mi-tienda/backend/public/uploads` contiene capturas de pantalla personales versionadas en un repositorio público.
 
@@ -25,6 +25,9 @@
 
 ## Límites técnicos
 
+- Si un vendedor cambia de rol, nadie puede avanzar sus envíos hasta que lo recupere. Si se borra su cuenta, sus productos pasan a la tienda y los atiende el SUPERADMIN.
+- Al cancelar una parte ya pagada por transferencia, la devolución se hace a mano.
+- El cliente ve el avance en su pedido, pero no recibe avisos.
 - Borrar un usuario borra sus pedidos y altera las ventas históricas. Solo es posible por API, no desde el panel.
 - Los tokens se guardan en `localStorage`: un fallo de XSS podría leerlos.
 - Una cuenta con contraseña no puede enlazarse después con Google, y una de Google no puede ponerse contraseña.

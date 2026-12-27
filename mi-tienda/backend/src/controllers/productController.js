@@ -1,4 +1,5 @@
 import prisma from '../config/db.js';
+import { getSoldTotals, ownedBy } from '../services/orderService.js';
 import { logger } from '../utils/logger.js';
 import fs from 'fs';
 import path from 'path';
@@ -81,6 +82,38 @@ export const getProducts = async (req, res, next) => {
     next(error);
   }
 };
+
+// Productos de quien consulta, con unidades vendidas e ingresos
+export const getMyProducts = async (req, res, next) => {
+  try {
+    const pagination = getPagination(req.query, 12);
+    const where = { AND: [ownedBy(req.user), ...(req.query.search ? [{ name: contains(req.query.search) }] : [])] };
+    const [products, total] = await Promise.all([
+      prisma.product.findMany({
+        where,
+        skip: pagination.skip,
+        take: pagination.limit,
+        orderBy: { createdAt: 'desc' },
+        include: { category: { select: { id: true, name: true, slug: true } } },
+      }),
+      prisma.product.count({ where }),
+    ]);
+    const soldTotals = await getSoldTotals(products.map((product) => product.id));
+
+    res.status(200).json({
+      success: true,
+      data: {
+        products: products.map((product) => ({ ...formatProduct(product), ...soldTotals(product.id) })),
+        pagination: paginationMeta(pagination, total),
+      },
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
+// Para un vendedor, los productos ajenos no existen
+const isForeign = (product, user) => user.role === 'VENDEDOR' && product.sellerId !== user.id;
 
 // Obtener producto por slug
 export const getProductBySlug = async (req, res, next) => {
@@ -173,7 +206,7 @@ export const getProductById = async (req, res, next) => {
   }
 };
 
-// Crear producto (solo admin)
+// Crear producto
 export const createProduct = async (req, res, next) => {
   try {
     const {
@@ -223,6 +256,7 @@ export const createProduct = async (req, res, next) => {
         stock: stock || 0,
         images: JSON.stringify(images || []),
         categoryId,
+        sellerId: req.user.id,
       },
       include: {
         category: {
@@ -248,7 +282,7 @@ export const createProduct = async (req, res, next) => {
   }
 };
 
-// Actualizar producto (solo admin)
+// Actualizar producto (VENDEDOR: solo los suyos)
 export const updateProduct = async (req, res, next) => {
   try {
     const { id } = req.params;
@@ -263,7 +297,7 @@ export const updateProduct = async (req, res, next) => {
       where: { id },
     });
 
-    if (!existingProduct) {
+    if (!existingProduct || isForeign(existingProduct, req.user)) {
       return res.status(404).json({
         success: false,
         message: 'Producto no encontrado',
@@ -316,7 +350,7 @@ export const updateProduct = async (req, res, next) => {
   }
 };
 
-// Eliminar producto (solo admin)
+// Eliminar producto (VENDEDOR: solo los suyos)
 export const deleteProduct = async (req, res, next) => {
   try {
     const { id } = req.params;
@@ -325,7 +359,7 @@ export const deleteProduct = async (req, res, next) => {
       where: { id },
     });
 
-    if (!product) {
+    if (!product || isForeign(product, req.user)) {
       return res.status(404).json({
         success: false,
         message: 'Producto no encontrado',
@@ -336,9 +370,9 @@ export const deleteProduct = async (req, res, next) => {
       where: { id },
     });
 
-    // Borrar los archivos solo cuando el producto ya no existe
+    // Borrar los archivos solo cuando el producto ya no existe y ningún otro los usa
     for (const imagePath of formatProduct(product).images) {
-      if (imagePath.startsWith('/uploads/')) {
+      if (imagePath.startsWith('/uploads/') && !(await prisma.product.count({ where: { images: { contains: path.basename(imagePath) } } }))) {
         fs.rmSync(path.join('public/uploads', path.basename(imagePath)), { force: true });
       }
     }

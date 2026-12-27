@@ -8,6 +8,8 @@ const stock = async () => (await prisma.product.findUnique({ where: { id: produc
 before(async () => {
   ({ prisma, base, api, newUser, order, product, stop } = await startServer());
   admin = await newUser('ADMINISTRADOR');
+  // Es quien vende el producto de prueba, así que puede cambiar su envío
+  await prisma.product.update({ where: { id: product.id }, data: { sellerId: admin.id } });
   superadmin = (await api('POST', '/auth/login', { body: { identifier: 'root@test.local', password: PASSWORD } })).data;
 });
 
@@ -119,7 +121,7 @@ test('admin: lista pedidos y no puede borrar un producto ya vendido', async () =
   assert.equal((await api('DELETE', `/products/${product.id}`, { token: admin.accessToken })).status, 409);
 });
 
-test('subidas: solo administradores y solo imágenes', async () => {
+test('subidas: solo quien puede vender y solo imágenes', async () => {
   const upload = (token, name, type) => {
     const form = new FormData();
     form.append('images', new Blob(['x'], { type }), name);

@@ -55,7 +55,7 @@ export const getStats = async (days, now = new Date()) => {
       select: {
         createdAt: true,
         total: true,
-        items: { select: { productId: true, quantity: true, price: true, product: { select: { name: true, slug: true } } } },
+        items: { where: { status: { not: 'CANCELLED' } }, select: { productId: true, quantity: true, price: true, product: { select: { name: true, slug: true } } } },
       },
     }),
     prisma.user.findMany({

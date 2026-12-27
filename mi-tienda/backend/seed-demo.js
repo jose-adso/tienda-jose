@@ -43,6 +43,7 @@ if (!process.argv.includes('--clean')) {
         name: user.name, address: 'Calle de ejemplo 123',
         department: 'Antioquia', city: 'Medellín',
       });
+      const status = day < 3 ? pick(['PENDING', 'PROCESSING']) : day < 5 ? 'SHIPPED' : day < 7 ? 'OUT_FOR_DELIVERY' : pick(['DELIVERED', 'DELIVERED', 'DELIVERED', 'DELIVERED', 'CANCELLED']);
       created += 1;
       await prisma.order.create({
         data: {
@@ -50,9 +51,9 @@ if (!process.argv.includes('--clean')) {
           userId: user.id,
           subtotal, tax, shipping, total: subtotal + tax + shipping,
           shippingAddress: address, billingAddress: address, paymentMethod: 'cash_on_delivery',
-          status: day < 3 ? pick(['PENDING', 'PROCESSING']) : day < 6 ? 'SHIPPED' : pick(['DELIVERED', 'DELIVERED', 'DELIVERED', 'DELIVERED', 'CANCELLED']),
+          status,
           createdAt: daysAgo(day),
-          items: { create: [{ productId: product.id, quantity, price: product.price }] },
+          items: { create: [{ productId: product.id, quantity, price: product.price, status }] },
         },
       });
     }

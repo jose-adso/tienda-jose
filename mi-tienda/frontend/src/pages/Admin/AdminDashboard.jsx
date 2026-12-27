@@ -10,7 +10,7 @@ import { getImageUrl } from '../../utils/imageUrl';
 import { formatPrice } from '../../utils/pricing';
 
 const PERIODS = [7, 30, 90];
-const OPEN_STATUSES = ['PENDING', 'PROCESSING', 'SHIPPED'];
+const OPEN_STATUSES = ['PENDING', 'PROCESSING', 'SHIPPED', 'OUT_FOR_DELIVERY'];
 
 const Delta = ({ current, previous, days }) => {
   if (!previous) return <p className="text-sm muted">Sin datos de los {days} días anteriores</p>;

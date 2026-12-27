@@ -1,15 +1,16 @@
 import { Suspense, useEffect } from 'react';
 import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
-import { FiArrowLeft, FiBox, FiGrid, FiLogOut, FiMoon, FiPackage, FiSun, FiUsers } from 'react-icons/fi';
+import { FiArrowLeft, FiBox, FiGrid, FiLogOut, FiMoon, FiPackage, FiSun, FiTruck, FiUsers } from 'react-icons/fi';
 import { useAuth } from '../../context/AuthContext';
 import { useTheme } from '../../context/ThemeContext';
-import { getRoleLabel } from '../../utils/roles';
+import { getRoleLabel, isAdminRole } from '../../utils/roles';
 
 const sections = [
-  { to: '/admin', label: 'Resumen', icon: FiGrid, end: true },
-  { to: '/admin/orders', label: 'Pedidos', icon: FiPackage },
+  { to: '/admin', label: 'Resumen', icon: FiGrid, end: true, adminOnly: true },
+  { to: '/admin/orders', label: 'Pedidos', icon: FiPackage, adminOnly: true },
+  { to: '/admin/sales', label: 'Mis ventas', icon: FiTruck },
   { to: '/admin/products', label: 'Productos', icon: FiBox },
-  { to: '/admin/users', label: 'Usuarios', icon: FiUsers },
+  { to: '/admin/users', label: 'Usuarios', icon: FiUsers, adminOnly: true },
 ];
 
 const sideItem = 'flex items-center gap-3 px-3 min-h-[44px] rounded-lg font-medium whitespace-nowrap';
@@ -21,7 +22,10 @@ const AdminLayout = () => {
   const { pathname } = useLocation();
   const navigate = useNavigate();
 
-  useEffect(() => window.scrollTo(0, 0), [pathname]);
+  // Con llaves: scrollTo devuelve una promesa en navegadores recientes y React la tomaría por la limpieza
+  useEffect(() => {
+    window.scrollTo(0, 0);
+  }, [pathname]);
 
   const handleLogout = async () => {
     navigate('/');
@@ -47,7 +51,7 @@ const AdminLayout = () => {
         </div>
 
         <nav aria-label="Administración" className="flex lg:flex-col gap-1 overflow-x-auto px-3 pb-3 lg:p-0">
-          {sections.map(({ to, label, icon: Icon, end }) => (
+          {sections.filter(({ adminOnly }) => !adminOnly || isAdminRole(user.role)).map(({ to, label, icon: Icon, end }) => (
             <NavLink key={to} to={to} end={end} className={({ isActive }) => (isActive ? `${sideItem} bg-dark-950 text-white dark:bg-white dark:text-dark-950` : sideAction)}>
               <Icon size={18} className="hidden sm:block" aria-hidden />
               {label}

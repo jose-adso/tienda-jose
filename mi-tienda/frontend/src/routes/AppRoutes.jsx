@@ -2,7 +2,7 @@ import { lazy, Suspense } from 'react';
 import { Routes, Route } from 'react-router-dom';
 import Layout from '../components/layout/Layout';
 import PrivateRoute from '../components/common/PrivateRoute';
-import AdminRoute from '../components/common/AdminRoute';
+import AdminRoute, { AdminOnly } from '../components/common/AdminRoute';
 import Home from '../pages/Home/Home';
 import Shop from '../pages/Shop/Shop';
 import Product from '../pages/Product/Product';
@@ -46,10 +46,11 @@ const AppRoutes = () => (
         </AdminRoute>
       }
     >
-      <Route index element={<AdminDashboard />} />
-      <Route path="orders" element={<AdminOrders />} />
+      <Route index element={<AdminOnly><AdminDashboard /></AdminOnly>} />
+      <Route path="orders" element={<AdminOnly><AdminOrders key="all" /></AdminOnly>} />
+      <Route path="sales" element={<AdminOrders key="sales" mine />} />
       <Route path="products" element={<AdminProducts />} />
-      <Route path="users" element={<AdminUsers />} />
+      <Route path="users" element={<AdminOnly><AdminUsers /></AdminOnly>} />
       <Route path="*" element={<NotFound />} />
     </Route>
   </Routes>

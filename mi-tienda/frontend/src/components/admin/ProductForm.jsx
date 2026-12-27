@@ -5,11 +5,14 @@ import { FiX, FiUpload, FiImage, FiPlus } from 'react-icons/fi';
 import Button from '../ui/Button';
 import Input from '../ui/Input';
 import Modal from '../ui/Modal';
+import { useAuth } from '../../context/AuthContext';
 import api, { categoryService } from '../../services/api';
 import { getImageUrl } from '../../utils/imageUrl';
+import { isAdminRole } from '../../utils/roles';
 import toast from 'react-hot-toast';
 
 const ProductForm = ({ product, categories, onSubmit, onClose, onCategoryCreated }) => {
+  const { user } = useAuth();
   const [formData, setFormData] = useState({
     name: '',
     slug: '',
@@ -321,8 +324,8 @@ const ProductForm = ({ product, categories, onSubmit, onClose, onCategoryCreated
                 required
               />
 
-              {/* Nueva Categoría */}
-              <div>
+              {/* Nueva Categoría: solo administradores */}
+              {isAdminRole(user.role) && <div>
                 <label className="block text-sm font-medium text-dark-700 dark:text-dark-300 mb-2">
                   Agregar Nueva Categoría
                 </label>
@@ -350,7 +353,7 @@ const ProductForm = ({ product, categories, onSubmit, onClose, onCategoryCreated
                     Agregar
                   </Button>
                 </div>
-              </div>
+              </div>}
 
               {/* Categoría */}
               <div>

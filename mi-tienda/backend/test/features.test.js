@@ -11,7 +11,10 @@ before(async () => {
   ({ prisma, base, api, newUser, order, category, product, stop } = await startServer({
     ADMIN_EMAIL: 'Root@Test.local', CORS_ORIGIN: 'http://tienda.test',
   }));
-  admin = (await newUser('ADMINISTRADOR')).accessToken;
+  const user = await newUser('ADMINISTRADOR');
+  admin = user.accessToken;
+  // Es quien vende el producto de prueba, así que puede cambiar su envío
+  await prisma.product.update({ where: { id: product.id }, data: { sellerId: user.id } });
 });
 
 after(() => stop?.());

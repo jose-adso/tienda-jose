@@ -5,6 +5,7 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { ROLES, startServer } from '../testing/server.js';
 
 const PREFIX = { address: '/addresses', auth: '/auth', product: '/products', category: '/categories', order: '/orders', user: '/users', stats: '/stats', upload: '/upload' };
+const SELLERS = ['VENDEDOR', 'ADMINISTRADOR', 'SUPERADMIN'];
 const ADMINS = ['ADMINISTRADOR', 'SUPERADMIN'];
 
 // [método, ruta, quién pasa, estado al pasar]. Con id inexistente o cuerpo vacío, quien
@@ -24,10 +25,11 @@ const matrix = [
 
   ['GET', '/products', PUBLIC, 200],
   ['GET', '/products/slug/:slug', PUBLIC, 404],
+  ['GET', '/products/mine', SELLERS, 200],
   ['GET', '/products/:id', PUBLIC, 404],
-  ['POST', '/products', ADMINS, 400],
-  ['PUT', '/products/:id', ADMINS, 404],
-  ['DELETE', '/products/:id', ADMINS, 404],
+  ['POST', '/products', SELLERS, 400],
+  ['PUT', '/products/:id', SELLERS, 404],
+  ['DELETE', '/products/:id', SELLERS, 404],
 
   ['GET', '/categories', PUBLIC, 200],
   ['GET', '/categories/slug/:slug', PUBLIC, 404],
@@ -41,11 +43,12 @@ const matrix = [
   ['DELETE', '/addresses/:id', ROLES, 404],
 
   ['GET', '/orders/my-orders', ROLES, 200],
+  ['GET', '/orders/sales', SELLERS, 200],
   ['GET', '/orders/all', ADMINS, 200],
   ['GET', '/orders/:id', ROLES, 404],
   ['POST', '/orders', ROLES, 400],
   ['PATCH', '/orders/:id/cancel', ROLES, 404],
-  ['PATCH', '/orders/:id/status', ADMINS, 400],
+  ['PATCH', '/orders/:id/status', SELLERS, 400],
 
   ['GET', '/users', ADMINS, 200],
   ['GET', '/users/:id', ADMINS, 404],
@@ -54,8 +57,8 @@ const matrix = [
   ['PATCH', '/users/:id/role', ADMINS, 400],
 
   ['GET', '/stats', ADMINS, 200],
-  ['POST', '/upload/image', ADMINS, 400],
-  ['POST', '/upload/images', ADMINS, 400],
+  ['POST', '/upload/image', SELLERS, 400],
+  ['POST', '/upload/images', SELLERS, 400],
 ];
 
 let ctx;

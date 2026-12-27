@@ -1,6 +1,7 @@
 import { Router } from 'express';
 import {
   getProducts,
+  getMyProducts,
   getProductBySlug,
   getProductById,
   createProduct,
@@ -18,16 +19,19 @@ router.get('/', getProducts);
 // Obtener producto por slug (público)
 router.get('/slug/:slug', getProductBySlug);
 
+// Mis productos, con lo vendido. Debe ir antes de /:id
+router.get('/mine', authenticate, authorize('VENDEDOR', 'ADMINISTRADOR', 'SUPERADMIN'), getMyProducts);
+
 // Obtener producto por ID (público)
 router.get('/:id', getProductById);
 
-// Crear producto (admin)
-router.post('/', authenticate, authorize('ADMINISTRADOR', 'SUPERADMIN'), productValidations, validate, createProduct);
+// Crear producto
+router.post('/', authenticate, authorize('VENDEDOR', 'ADMINISTRADOR', 'SUPERADMIN'), productValidations, validate, createProduct);
 
-// Actualizar producto (admin)
-router.put('/:id', authenticate, authorize('ADMINISTRADOR', 'SUPERADMIN'), productUpdateValidations, validate, updateProduct);
+// Actualizar producto (VENDEDOR: solo los suyos)
+router.put('/:id', authenticate, authorize('VENDEDOR', 'ADMINISTRADOR', 'SUPERADMIN'), productUpdateValidations, validate, updateProduct);
 
-// Eliminar producto (admin)
-router.delete('/:id', authenticate, authorize('ADMINISTRADOR', 'SUPERADMIN'), deleteProduct);
+// Eliminar producto (VENDEDOR: solo los suyos)
+router.delete('/:id', authenticate, authorize('VENDEDOR', 'ADMINISTRADOR', 'SUPERADMIN'), deleteProduct);
 
 export default router;

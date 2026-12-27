@@ -85,6 +85,11 @@ export const startStack = async () => {
       storageState: { cookies: [], origins: [{ origin: WEB, localStorage }] },
     });
     t.after(() => context.close());
+    // Los navegadores recientes devuelven una promesa en scrollTo; se imita para cubrirlos con cualquier versión
+    await context.addInitScript(() => {
+      const { scrollTo } = window;
+      window.scrollTo = async (...args) => scrollTo.apply(window, args);
+    });
     const page = await context.newPage();
     page.setDefaultTimeout(15000);
     page.crashes = [];

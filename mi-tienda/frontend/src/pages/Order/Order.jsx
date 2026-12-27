@@ -51,6 +51,10 @@ const Order = () => {
     );
   }
 
+  // Con varios vendedores, cada producto puede ir por separado
+  const isSplit = new Set(order.items.map((item) => item.status)).size > 1;
+  const canCancel = order.status === 'PENDING' && order.items.every((item) => ['PENDING', 'CANCELLED'].includes(item.status));
+
   return (
     <div className="container-custom py-8 md:py-12">
       {justPlaced && order.status === 'PENDING' && (
@@ -74,8 +78,9 @@ const Order = () => {
               <div className="flex-1">
                 <Link to={`/product/${item.product.slug}`} className="font-semibold hover:underline underline-offset-4">{item.product.name}</Link>
                 <p className="muted">{item.quantity} × {formatPrice(item.price)}</p>
+                {isSplit && <OrderStatusBadge status={item.status} />}
               </div>
-              <p className="font-bold tabular-nums">{formatPrice(item.price * item.quantity)}</p>
+              <p className={`font-bold tabular-nums ${item.status === 'CANCELLED' && isSplit ? 'line-through muted' : ''}`}>{formatPrice(item.price * item.quantity)}</p>
             </li>
           ))}
         </ul>
@@ -91,7 +96,7 @@ const Order = () => {
             <p className="muted">{PAYMENT_METHODS[order.paymentMethod] ?? order.paymentMethod}</p>
             {order.paymentMethod === 'bank_transfer' && order.status === 'PENDING' && <p className="mt-2 whitespace-pre-line">{BANK_DETAILS}</p>}
           </div>
-          {order.status === 'PENDING' &&
+          {canCancel &&
             (confirmCancel ? (
               <div className="space-y-3">
                 <p className="font-semibold">¿Cancelar este pedido? No se puede deshacer.</p>

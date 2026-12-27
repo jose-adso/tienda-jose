@@ -4,11 +4,15 @@ import { productService, categoryService } from '../../services/api';
 import { LoadError, PageHeader, Pagination, SearchBox, Th } from '../../components/admin/AdminUI';
 import Button from '../../components/ui/Button';
 import ProductForm from '../../components/admin/ProductForm';
+import { useAuth } from '../../context/AuthContext';
 import { getImageUrl } from '../../utils/imageUrl';
 import { formatPrice } from '../../utils/pricing';
+import { isAdminRole } from '../../utils/roles';
 import toast from 'react-hot-toast';
 
 const AdminProducts = () => {
+  const { user } = useAuth();
+  const seesAll = isAdminRole(user.role); // un vendedor solo gestiona los suyos
   const [products, setProducts] = useState([]);
   const [categories, setCategories] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -24,7 +28,7 @@ const AdminProducts = () => {
      try {
        setLoading(true);
        const [productsRes, categoriesRes] = await Promise.all([
-         productService.getAll({ page: currentPage, limit: 12, search: search || undefined }),
+         (seesAll ? productService.getAll : productService.getMine)({ page: currentPage, limit: 12, search: search || undefined }),
          categoryService.getAll(),
        ]);
 
@@ -104,7 +108,7 @@ const AdminProducts = () => {
 
   return (
     <>
-      <PageHeader title="Productos">
+      <PageHeader title={seesAll ? 'Productos' : 'Mis productos'}>
         <div className="flex flex-wrap gap-3 w-full sm:w-auto">
           <SearchBox
             label="Buscar productos"
@@ -135,6 +139,7 @@ const AdminProducts = () => {
                   <Th>Categoría</Th>
                   <Th className="!text-right">Precio</Th>
                   <Th>Stock</Th>
+                  {!seesAll && <Th className="!text-right">Vendidos</Th>}
                   <Th className="!text-right">Acciones</Th>
                 </tr>
               </thead>
@@ -165,6 +170,12 @@ const AdminProducts = () => {
                         </>
                       )}
                     </td>
+                    {!seesAll && (
+                      <td className="px-4 py-3 text-right tabular-nums whitespace-nowrap">
+                        <p className="font-semibold">{product.unitsSold === 1 ? '1 unidad' : `${product.unitsSold} unidades`}</p>
+                        <p className="text-sm muted">{formatPrice(product.revenue)}</p>
+                      </td>
+                    )}
                     <td className="px-2 py-3 text-right whitespace-nowrap">
                       <button type="button" onClick={() => handleEditClick(product)} aria-label={`Editar ${product.name}`} className="btn-icon">
                         <FiEdit size={18} />

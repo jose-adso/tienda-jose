@@ -18,6 +18,7 @@ model User {
   avatar        String?
   companies     CompanyMember[]
   orders        Order[]
+  products      Product[]
   addresses     Address[]
   refreshTokens RefreshToken[]
   createdAt     DateTime        @default(now())
@@ -132,11 +133,14 @@ model Product {
   images       String
   categoryId   String
   category     Category    @relation(fields: [categoryId], references: [id], onDelete: Cascade)
+  sellerId     String? // quien lo subió; vacío = producto de la tienda
+  seller       User?       @relation(fields: [sellerId], references: [id], onDelete: SetNull)
   orderItems   OrderItem[]
   createdAt    DateTime    @default(now())
   updatedAt    DateTime    @updatedAt
 
   @@index([categoryId])
+  @@index([sellerId])
   @@index([slug])
   @@index([name])
 }
@@ -172,6 +176,7 @@ model OrderItem {
   product   Product  @relation(fields: [productId], references: [id])
   quantity  Int
   price     Float
+  status    String   @default("PENDING") // envío de este producto; lo cambia su vendedor
   createdAt DateTime @default(now())
 
   @@index([orderId])

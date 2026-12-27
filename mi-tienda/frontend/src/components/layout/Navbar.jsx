@@ -4,7 +4,7 @@ import { FiHeart, FiLogOut, FiMenu, FiMoon, FiPackage, FiSearch, FiSettings, FiS
 import { useAuth } from '../../context/AuthContext';
 import { useCart } from '../../context/CartContext';
 import { useTheme } from '../../context/ThemeContext';
-import { isAdminRole } from '../../utils/roles';
+import { isAdminRole, isSellerRole } from '../../utils/roles';
 
 const navLinks = [
   { name: 'Todo', path: '/shop' },
@@ -72,7 +72,7 @@ const Navbar = ({ onOpenCart }) => {
     { to: '/profile', label: 'Mi perfil', icon: <FiUser /> },
     { to: '/profile?tab=orders', label: 'Mis pedidos', icon: <FiPackage /> },
     { to: '/profile?tab=wishlist', label: 'Favoritos', icon: <FiHeart /> },
-    ...(isAdminRole(user?.role) ? [{ to: '/admin', label: 'Administración', icon: <FiSettings /> }] : []),
+    ...(isSellerRole(user?.role) ? [{ to: '/admin', label: isAdminRole(user.role) ? 'Administración' : 'Mis ventas', icon: <FiSettings /> }] : []),
   ];
 
   const accountMenu = (

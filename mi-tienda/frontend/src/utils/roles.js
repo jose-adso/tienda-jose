@@ -11,5 +11,8 @@ export const roleLabels = {
 export const isAdminRole = (role) =>
   role === 'SUPERADMIN' || role === 'ADMINISTRADOR';
 
+// Quien puede publicar productos y gestionar sus ventas
+export const isSellerRole = (role) => role === 'VENDEDOR' || isAdminRole(role);
+
 export const getRoleLabel = (role) =>
   roleLabels[role] || roleLabels.USUARIO;

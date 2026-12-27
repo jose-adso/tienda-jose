@@ -16,7 +16,7 @@ Base: `http://localhost:3000/api` en local.
 | 409 | Conflicto: duplicado, sin stock, o cambió mientras tanto |
 | 429 | Demasiados intentos |
 
-**Acceso:** *público*, *sesión* (cualquier cuenta) o *admin* (ADMINISTRADOR y SUPERADMIN).
+**Acceso:** *público*, *sesión* (cualquier cuenta) *vendedor* (VENDEDOR, ADMINISTRADOR y SUPERADMIN) o *admin* (ADMINISTRADOR y SUPERADMIN).
 
 ## Autenticación
 
@@ -54,10 +54,11 @@ Los importes son pesos colombianos (COP) enteros: `price` y `comparePrice` no ad
 |---|---|---|
 | `GET /api/products` | público | Filtros: `category` (slug), `minPrice`, `maxPrice`, `search`, `sortBy` (`price`, `name`, `createdAt`), `order` (`asc`, `desc`) |
 | `GET /api/products/slug/:slug` | público | Incluye hasta 4 relacionados |
+| `GET /api/products/mine` | vendedor | Los que subió, con `unitsSold` y `revenue`. Filtro `search` |
 | `GET /api/products/:id` | público | |
-| `POST /api/products` | admin | `name`, `slug`, `description`, `price`, `categoryId`; opcionales `comparePrice`, `sku`, `stock`, `images` |
-| `PUT /api/products/:id` | admin | Solo los campos que cambian |
-| `DELETE /api/products/:id` | admin | `409` si ya tiene pedidos. Borra también sus imágenes |
+| `POST /api/products` | vendedor | Queda a nombre de quien lo crea. `name`, `slug`, `description`, `price`, `categoryId`; opcionales `comparePrice`, `sku`, `stock`, `images` |
+| `PUT /api/products/:id` | vendedor | Solo los campos que cambian. VENDEDOR: solo los suyos |
+| `DELETE /api/products/:id` | vendedor | `409` si ya tiene pedidos. Borra sus imágenes si nadie más las usa. VENDEDOR: solo los suyos |
 
 ## Categorías
 
@@ -76,9 +77,12 @@ Los importes son pesos colombianos (COP) enteros: `price` y `comparePrice` no ad
 | `POST /api/orders` | sesión | `items: [{ productId, quantity }]`, `shippingAddress: { name, address, department, city }`, `paymentMethod` (`cash_on_delivery`, `bank_transfer`), `billingAddress?` |
 | `GET /api/orders/my-orders` | sesión | Filtro `status` |
 | `GET /api/orders/:id` | sesión | Solo los propios |
-| `PATCH /api/orders/:id/cancel` | sesión | Solo propios y en `PENDING` |
-| `GET /api/orders/all` | admin | Filtros `status`, `userId`, `search` (número, nombre o email) |
-| `PATCH /api/orders/:id/status` | admin | `PENDING`, `PROCESSING`, `SHIPPED`, `DELIVERED`, `CANCELLED` |
+| `PATCH /api/orders/:id/cancel` | sesión | Solo propios y si ningún vendedor ha empezado |
+| `GET /api/orders/sales` | vendedor | Sus ventas: solo sus productos, su importe y la dirección de envío. Filtros `status` y `search` |
+| `GET /api/orders/all` | admin | Solo consulta, con el vendedor y el estado de cada producto. Filtros `status`, `userId`, `search` (número, nombre o email) |
+| `PATCH /api/orders/:id/status` | vendedor | Cambia solo los productos que vende quien llama; `403` si no vende ninguno. `PENDING`, `PROCESSING`, `SHIPPED`, `OUT_FOR_DELIVERY`, `DELIVERED`, `CANCELLED` |
+
+Cada producto del pedido tiene su `status`. El del pedido es el de la parte más atrasada, sin contar lo cancelado. Si se cancela una parte, el total se recalcula sin ella; el envío no cambia.
 
 El servidor fija precios, IVA (19 %) y envío ($15.000, gratis si el subtotal supera $200.000): lo que mande el navegador no cuenta. Cancelar devuelve el stock una sola vez y no se puede deshacer.
 
@@ -97,8 +101,8 @@ El servidor fija precios, IVA (19 %) y envío ($15.000, gratis si el subtotal su
 | Ruta | Acceso | Descripción |
 |---|---|---|
 | `GET /api/stats` | admin | `days` = 7, 30 o 90. Los pedidos cancelados no cuentan |
-| `POST /api/upload/image` | admin | Campo `image` |
-| `POST /api/upload/images` | admin | Campo `images`, hasta 5 |
+| `POST /api/upload/image` | vendedor | Campo `image` |
+| `POST /api/upload/images` | vendedor | Campo `images`, hasta 5 |
 
 Imágenes jpg, png, gif o webp de hasta 5 MB. Se publican en `/uploads`.
 

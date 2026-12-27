@@ -23,7 +23,7 @@ tienda-jose/
     │   │   ├── app.js             middleware y rutas
     │   │   ├── routes/            quién puede llamar a qué
     │   │   ├── controllers/       petición y respuesta
-    │   │   ├── services/          lógica de direcciones y métricas
+    │   │   ├── services/          lógica de pedidos, direcciones y métricas
     │   │   ├── middleware/        sesión, permisos y errores
     │   │   └── utils/             validaciones, tokens, consultas
     │   ├── test/                  pruebas de la API
@@ -47,7 +47,7 @@ tienda-jose/
 |---|---|
 | User | Cuenta y rol |
 | Address | Direcciones guardadas de cada cuenta, una predeterminada |
-| Category, Product | Catálogo. `images` es una lista JSON guardada como texto |
+| Category, Product | Catálogo. `sellerId` es quien subió el producto; vacío, es de la tienda. `images` es una lista JSON guardada como texto |
 | Order, OrderItem | Pedido, con copia de la dirección y del precio del momento |
 | RefreshToken | Sesiones abiertas, para poder revocarlas |
 | Company, CompanyMember, Role, Permission, RolePermission | Permisos por empresa. Se rellenan, pero hoy no deciden ningún acceso |
@@ -58,6 +58,7 @@ tienda-jose/
 - **El pedido es una transacción.** Precio y stock salen de la base de datos; si falla un producto, no se descuenta ninguno.
 - **Dos tokens.** El de acceso caduca a los 15 minutos; el de renovación se guarda en la base de datos y se puede revocar.
 - **Google no se une a cuentas con contraseña.** El registro no verifica el email: si se unieran, quien registrara antes un correo ajeno compartiría la cuenta. Se muestra un aviso para entrar con la contraseña. Las cuentas de Google se reconocen por su identificador, no por el email.
+- **El envío va por producto.** Un pedido puede mezclar vendedores, así que cada `OrderItem` tiene su estado y `Order.status` se calcula: el de la parte más atrasada. Todos los cambios pasan por `services/orderService.js`.
 - **SQLite en local, PostgreSQL en Docker.** El Dockerfile cambia el proveedor del esquema al construir la imagen.
 - **Tablas con `db push`, sin migraciones.** Sencillo mientras no haya datos reales; ver [pendientes](pendientes.md).
 
@@ -67,7 +68,8 @@ tienda-jose/
 |---|---|
 | `/`, `/shop`, `/product/:slug`, `/cart`, `/login`, `/register` | público |
 | `/checkout`, `/orders/:id`, `/profile` | sesión |
-| `/admin`, `/admin/orders`, `/admin/products`, `/admin/users` | administradores |
+| `/admin/sales`, `/admin/products` | vendedores y administradores |
+| `/admin`, `/admin/orders`, `/admin/users` | administradores |
 
 ## Diseño
 

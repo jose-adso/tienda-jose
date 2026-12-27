@@ -2,6 +2,7 @@ export const ORDER_STATUS = {
   PENDING: { label: 'Pendiente', dot: 'bg-accent-400' },
   PROCESSING: { label: 'En preparación', dot: 'bg-primary-300' },
   SHIPPED: { label: 'Enviado', dot: 'bg-primary-600 dark:bg-primary-400' },
+  OUT_FOR_DELIVERY: { label: 'En reparto', dot: 'bg-teal-500' },
   DELIVERED: { label: 'Entregado', dot: 'bg-green-600' },
   CANCELLED: { label: 'Cancelado', dot: 'bg-red-600' },
 };

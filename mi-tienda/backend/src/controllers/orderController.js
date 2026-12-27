@@ -1,6 +1,9 @@
 import crypto from 'crypto';
 import prisma from '../config/db.js';
 import { logger } from '../utils/logger.js';
+import {
+  ORDER_STATUSES, TAX_RATE, cancelOwnOrder, getSales, httpError, setSaleStatus,
+} from '../services/orderService.js';
 import { contains, formatOrder, getPagination, paginationMeta } from '../utils/query.js';
 
 const orderInclude = {
@@ -18,28 +21,9 @@ const orderInclude = {
   },
 };
 
-const httpError = (status, message) => Object.assign(new Error(message), { status });
 // Pesos colombianos (COP), siempre sin centavos. frontend/src/utils/pricing.js repite estas reglas
-const TAX_RATE = 0.19;
 const SHIPPING_COST = 15000;
 const FREE_SHIPPING_OVER = 200000;
-
-// Cambia el estado y devuelve el stock una sola vez, aunque lleguen dos cancelaciones a la vez
-const cancelAndRestock = (order) =>
-  prisma.$transaction(async (tx) => {
-    const { count } = await tx.order.updateMany({
-      where: { id: order.id, status: order.status },
-      data: { status: 'CANCELLED' },
-    });
-    if (count === 0) throw httpError(409, 'El pedido cambió de estado, vuelve a intentarlo');
-
-    for (const item of order.items) {
-      await tx.product.update({
-        where: { id: item.productId },
-        data: { stock: { increment: item.quantity } },
-      });
-    }
-  });
 
 // Obtener órdenes del usuario autenticado
 export const getMyOrders = async (req, res, next) => {
@@ -178,27 +162,7 @@ export const createOrder = async (req, res, next) => {
 // Cancelar orden
 export const cancelOrder = async (req, res, next) => {
   try {
-    const { id } = req.params;
-
-    const order = await prisma.order.findFirst({
-      where: {
-        id,
-        userId: req.user.id,
-        status: 'PENDING',
-      },
-      include: {
-        items: true,
-      },
-    });
-
-    if (!order) {
-      return res.status(404).json({
-        success: false,
-        message: 'Orden no encontrada o no se puede cancelar',
-      });
-    }
-
-    await cancelAndRestock(order);
+    const order = await cancelOwnOrder(req.params.id, req.user.id);
 
     logger.info(`Orden cancelada: ${order.orderNumber}`);
 
@@ -243,7 +207,11 @@ export const getAllOrders = async (req, res, next) => {
               email: true,
             },
           },
-          ...orderInclude,
+          items: {
+            include: {
+              product: { select: { id: true, name: true, slug: true, images: true, seller: { select: { name: true } } } },
+            },
+          },
         },
       }),
       prisma.order.count({ where }),
@@ -268,57 +236,26 @@ export const getAllOrders = async (req, res, next) => {
   }
 };
 
-// Admin: Actualizar estado de orden
+// Ventas de quien consulta: solo los productos que subió
+export const getMySales = async (req, res, next) => {
+  try {
+    res.status(200).json({ success: true, data: await getSales(req.user, req.query, getPagination(req.query, 20)) });
+  } catch (error) {
+    next(error);
+  }
+};
+
+// Cambiar el envío de los productos propios de un pedido
 export const updateOrderStatus = async (req, res, next) => {
   try {
-    const { id } = req.params;
     const { status } = req.body;
+    if (!ORDER_STATUSES.includes(status)) throw httpError(400, 'Estado de orden inválido');
 
-    const validStatuses = ['PENDING', 'PROCESSING', 'SHIPPED', 'DELIVERED', 'CANCELLED'];
-    if (!validStatuses.includes(status)) {
-      return res.status(400).json({
-        success: false,
-        message: 'Estado de orden inválido',
-      });
-    }
+    const order = await setSaleStatus(req.params.id, req.user, status);
+    logger.info(`Envío actualizado: ${order.orderNumber} a ${status} por ${req.user.id}`);
 
-    const current = await prisma.order.findUnique({ where: { id }, include: { items: true } });
-    if (!current) throw httpError(404, 'Orden no encontrada');
-    // Al cancelar se devolvió el stock, así que el pedido ya no se puede reactivar
-    if (current.status === 'CANCELLED' && status !== 'CANCELLED') {
-      throw httpError(400, 'Un pedido cancelado no se puede reactivar');
-    }
-    if (status === 'CANCELLED' && current.status !== 'CANCELLED') await cancelAndRestock(current);
-
-    // Solo si nadie lo cambió entretanto: un pedido recién cancelado no debe revivir
-    const { count } = await prisma.order.updateMany({
-      where: { id, status: status === 'CANCELLED' ? 'CANCELLED' : current.status },
-      data: { status },
-    });
-    if (count === 0) throw httpError(409, 'El pedido cambió de estado, vuelve a intentarlo');
-
-    const order = await prisma.order.findUnique({
-      where: { id },
-      include: {
-        user: {
-          select: {
-            id: true,
-            name: true,
-            email: true,
-          },
-        },
-      },
-    });
-
-    logger.info(`Estado de orden actualizado: ${order.orderNumber} a ${status}`);
-
-    res.status(200).json({
-      success: true,
-      message: 'Estado de orden actualizado exitosamente',
-      data: { order: formatOrder(order) },
-    });
+    res.status(200).json({ success: true, message: 'Estado de envío actualizado', data: { order } });
   } catch (error) {
-    logger.error('Error actualizando estado de orden:', error);
     next(error);
   }
 };

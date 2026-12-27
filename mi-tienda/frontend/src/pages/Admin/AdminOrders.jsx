@@ -10,7 +10,8 @@ import { orderService } from '../../services/api';
 import { ORDER_STATUS, PAYMENT_METHODS, formatDate } from '../../utils/orders';
 import { formatPrice } from '../../utils/pricing';
 
-const AdminOrders = () => {
+// Con `mine`, las ventas de quien consulta, que puede cambiar su envío. Sin él, todos los pedidos, solo para consultar
+const AdminOrders = ({ mine = false }) => {
   // El estado va en la URL para poder enlazarlo desde el resumen
   const [searchParams, setSearchParams] = useSearchParams();
   const status = ORDER_STATUS[searchParams.get('status')] ? searchParams.get('status') : '';
@@ -22,7 +23,7 @@ const AdminOrders = () => {
 
   const load = async (signal) => {
     try {
-      const response = await orderService.getAll({ page, status: status || undefined, search: search || undefined }, { signal });
+      const response = await (mine ? orderService.getSales : orderService.getAll)({ page, status: status || undefined, search: search || undefined }, { signal });
       setData(response.data.data);
       setError(false);
     } catch (err) {
@@ -37,10 +38,10 @@ const AdminOrders = () => {
   }, [page, status, search]);
 
   const handleStatusChange = async (order, nextStatus) => {
-    if (nextStatus === 'CANCELLED' && !window.confirm('¿Cancelar este pedido? El stock se devolverá y no se podrá reactivar.')) return;
+    if (nextStatus === 'CANCELLED' && !window.confirm('¿Cancelar tus productos de este pedido? El stock se devolverá y no se podrá reactivar.')) return;
     try {
       await orderService.updateStatus(order.id, nextStatus);
-      toast.success(`Pedido: ${ORDER_STATUS[nextStatus].label.toLowerCase()}`);
+      toast.success(`Envío: ${ORDER_STATUS[nextStatus].label.toLowerCase()}`);
     } catch (err) {
       toast.error(err.response?.data?.message || 'No se pudo actualizar el pedido');
     }
@@ -55,15 +56,21 @@ const AdminOrders = () => {
 
   return (
     <>
-      <PageHeader title="Pedidos">
+      <PageHeader title={mine ? 'Mis ventas' : 'Pedidos'}>
         <SearchBox
-          label="Cliente, email o número"
+          label={mine ? 'Producto, cliente o número' : 'Cliente, email o número'}
           onSearch={(value) => {
             setSearch(value);
             setPage(1);
           }}
         />
       </PageHeader>
+
+      <p className="muted mb-5">
+        {mine
+          ? 'Los pedidos con productos que subiste tú. Cambia su estado a medida que avance el envío.'
+          : 'Vista de consulta. El envío lo actualiza quien vende cada producto.'}
+      </p>
 
       <div className="flex flex-wrap gap-2 mb-5" role="group" aria-label="Filtrar por estado">
         {filters.map(([key, label, count]) => (
@@ -84,17 +91,17 @@ const AdminOrders = () => {
 
       {error && <LoadError onRetry={() => load()} />}
       {!data && !error && <div className="skeleton h-96" role="status" aria-label="Cargando pedidos" />}
-      {data && !error && data.orders.length === 0 && <p className="card p-10 text-center muted">Ningún pedido coincide con estos filtros.</p>}
+      {data && !error && data.orders.length === 0 && <p className="card p-10 text-center muted">{mine && !status && !search ? 'Aún no has vendido nada. Tus ventas aparecerán aquí.' : 'Ningún pedido coincide con estos filtros.'}</p>}
 
       {data && !error && data.orders.length > 0 && (
         <div className="card overflow-hidden">
           <div className="relative overflow-x-auto">
-            <table className="w-full min-w-[760px]">
+            <table className="w-full min-w-[820px]">
               <thead className="bg-dark-50 dark:bg-dark-950 border-b">
                 <tr>
                   <Th>Cliente</Th>
-                  <Th>Fecha</Th>
-                  <Th className="!text-right">Total</Th>
+                  <Th>Productos</Th>
+                  <Th className="!text-right">{mine ? 'Tus productos' : 'Total'}</Th>
                   <Th>Estado</Th>
                   <Th><span className="sr-only">Detalle</span></Th>
                 </tr>
@@ -106,18 +113,33 @@ const AdminOrders = () => {
                     <Fragment key={order.id}>
                       <tr>
                         <td className="px-4 py-3">
-                          <p className="font-semibold">{order.user.name}</p>
-                          <p className="text-sm muted">{order.user.email}</p>
+                          <p className="font-semibold">{mine ? order.shippingAddress.name : order.user.name}</p>
+                          {!mine && <p className="text-sm muted">{order.user.email}</p>}
+                          <p className="text-sm muted whitespace-nowrap">{formatDate(order.createdAt)}</p>
                         </td>
-                        <td className="px-4 py-3 whitespace-nowrap">{formatDate(order.createdAt)}</td>
+                        <td className="px-4 py-3">
+                          <ul className="space-y-2">
+                            {order.items.map((item) => (
+                              <li key={item.id}>
+                                {item.quantity} × {item.product.name}
+                                {!mine && (
+                                  <span className="flex flex-wrap gap-x-3 text-sm muted">
+                                    Vende: {item.product.seller?.name ?? 'la tienda'}
+                                    {order.items.length > 1 && <OrderStatusBadge status={item.status} />}
+                                  </span>
+                                )}
+                              </li>
+                            ))}
+                          </ul>
+                        </td>
                         <td className="px-4 py-3 text-right font-semibold tabular-nums">{formatPrice(order.total)}</td>
                         <td className="px-4 py-3">
-                          {order.status === 'CANCELLED' ? (
+                          {!mine || order.status === 'CANCELLED' ? (
                             <OrderStatusBadge status={order.status} />
                           ) : (
                             <div className="flex items-center gap-2.5">
                               <span className={`w-2 h-2 rounded-full shrink-0 ${ORDER_STATUS[order.status]?.dot}`} aria-hidden />
-                              <select aria-label={`Estado del pedido ${order.orderNumber}`} className="input !w-44" value={order.status} onChange={(e) => handleStatusChange(order, e.target.value)}>
+                              <select aria-label={`Envío del pedido ${order.orderNumber}`} className="input !w-44" value={order.status} onChange={(e) => handleStatusChange(order, e.target.value)}>
                                 {Object.entries(ORDER_STATUS).map(([key, { label }]) => (
                                   <option key={key} value={key}>{label}</option>
                                 ))}
@@ -134,15 +156,7 @@ const AdminOrders = () => {
                       {isOpen && (
                         <tr className="bg-dark-50 dark:bg-dark-950">
                           <td colSpan={5} className="px-4 py-5">
-                            <div className="grid grid-cols-3 gap-6 text-sm">
-                              <div>
-                                <h2 className="font-semibold mb-1">Productos</h2>
-                                <ul className="space-y-1">
-                                  {order.items.map((item) => (
-                                    <li key={item.id}>{item.quantity} × {item.product.name}, {formatPrice(item.price)}</li>
-                                  ))}
-                                </ul>
-                              </div>
+                            <div className="grid grid-cols-2 gap-6 text-sm">
                               <div>
                                 <h2 className="font-semibold mb-1">Envío</h2>
                                 <AddressText address={order.shippingAddress} />

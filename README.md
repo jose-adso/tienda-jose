@@ -46,6 +46,7 @@ El secreto no debe subirse a Git.
 - **Tienda:** catálogo con búsqueda, filtros y orden, favoritos, carrito y modo oscuro.
 - **Compra:** pago al recibir, y transferencia si se configura. Se envía a la dirección predeterminada, a otra guardada o a una nueva.
 - **Cuenta:** registro con email o con Google, datos, direcciones, pedidos, favoritos y contraseña.
+- **Vendedores:** publican sus productos, ven solo sus ventas y actualizan el envío.
 - **Panel:** ventas, pedidos, productos con imágenes, usuarios y roles.
 
 ## Documentación

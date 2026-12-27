@@ -1,0 +1,44 @@
+# Historial de cambios
+
+## Sin publicar (rama `panel-administracion`)
+
+### Añadido
+- Panel de administración con métricas, pedidos, productos y usuarios, y `GET /api/stats`.
+- Registro con dirección de residencia, departamento y municipio.
+- Direcciones guardadas: varias por cuenta, una predeterminada que el checkout propone, y opción de escribir otra.
+- Registro e inicio de sesión con Google desde ambas pantallas. Devuelve a la compra en curso. Necesita credenciales.
+- Ventas ficticias para ver el panel con datos: `npm run db:demo`.
+- Pruebas de cada ruta con cada rol, recorridos en Chrome y revisión de accesibilidad.
+- Configuración de ESLint: `npm run lint` estaba documentado, pero fallaba.
+- Documentación en `docs/` y este historial.
+
+### Cambiado
+- Las cuentas nuevas tienen rol USUARIO (antes CLIENTE). Las existentes no cambian.
+- El teléfono, el estado, el código postal y el país ya no se piden. Los pedidos antiguos se siguen viendo.
+- **API:** `register` exige `address`; `shippingAddress` usa `name`, `address`, `department` y `city`.
+- Nueva paleta: blanco, negro y grises, con azul, rojo y ámbar solo con significado.
+- Las métricas agrupan los días con la hora de Colombia.
+
+### Corregido
+- Un pedido cancelado podía revivir si el administrador cambiaba su estado a la vez, y descuadraba el stock.
+- Google daba acceso a cualquier cuenta con el mismo email, aunque nadie lo hubiera verificado.
+- Si `ADMIN_EMAIL` tenía mayúsculas, el superadministrador no podía entrar.
+- La subida de imágenes fallaba si no existía la carpeta `uploads`.
+- Dos respuestas de administración devolvían la dirección como texto en vez de objeto.
+- Dependencias con avisos de seguridad (`qs`, `express`).
+
+## 26 de diciembre de 2026 (`cffd3db`)
+
+- **Seguridad:** cualquier cliente podía hacerse superadministrador; se aceptaban cantidades negativas; el login admitía coincidencias parciales; el token de renovación servía para entrar; cualquiera podía subir imágenes.
+- **Funcionamiento:** crear pedidos y buscar daban error 500; el orden por precio iba al revés; el checkout y el panel no abrían.
+- **Añadido:** detalle y cancelación de pedidos, panel de pedidos, cambio de contraseña, pruebas de API y `npm run dev`.
+- **Frontend:** rediseño, modo oscuro y versión móvil. Se retiraron boletín, cupones y formulario de tarjeta, que no hacían nada.
+- Docker Compose rehecho.
+
+## 20 de diciembre de 2026 (`5eb3237`, `3f5220f`)
+
+- Secretos obligatorios, credenciales por variables de entorno y bases SQLite fuera de Git.
+
+## 29 de mayo y 18 de agosto de 2026 (`03ebe3b`, `4a565c0`)
+
+- Primera versión de la tienda y arreglo del inicio.

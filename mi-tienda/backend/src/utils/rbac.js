@@ -133,13 +133,15 @@ export const ensureDefaultRBAC = async ({ adminEmail, adminPassword, adminName =
     }
 
     if (adminEmail && adminPassword) {
-      let adminUser = await prisma.user.findUnique({ where: { email: adminEmail } });
+      // El login busca en minúsculas: guardarlo de otra forma dejaría fuera al administrador
+      const email = adminEmail.trim().toLowerCase();
+      let adminUser = await prisma.user.findUnique({ where: { email } });
 
       if (!adminUser) {
         const hashedPassword = await bcrypt.hash(adminPassword, 12);
         adminUser = await prisma.user.create({
           data: {
-            email: adminEmail,
+            email,
             password: hashedPassword,
             name: adminName || DEFAULT_ADMIN_NAME,
             role: 'SUPERADMIN',
@@ -195,7 +197,7 @@ export const ensureDefaultRBAC = async ({ adminEmail, adminPassword, adminName =
   }
 };
 
-export const ensureUserMembership = async (userId, roleName = 'USER') => {
+export const ensureUserMembership = async (userId, roleName = 'USUARIO') => {
   try {
     const company = await prisma.company.findUnique({
       where: { slug: DEFAULT_COMPANY_SLUG },

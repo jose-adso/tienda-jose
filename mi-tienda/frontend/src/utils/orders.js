@@ -1,9 +1,9 @@
 export const ORDER_STATUS = {
-  PENDING: { label: 'Pendiente', className: 'bg-accent-100 text-accent-800 dark:bg-accent-900 dark:text-accent-200' },
-  PROCESSING: { label: 'En preparación', className: 'bg-dark-100 text-dark-800 dark:bg-dark-800 dark:text-dark-100' },
-  SHIPPED: { label: 'Enviado', className: 'bg-dark-100 text-dark-800 dark:bg-dark-800 dark:text-dark-100' },
-  DELIVERED: { label: 'Entregado', className: 'bg-primary-100 text-primary-800 dark:bg-primary-900 dark:text-primary-200' },
-  CANCELLED: { label: 'Cancelado', className: 'bg-red-100 text-red-800 dark:bg-red-950 dark:text-red-200' },
+  PENDING: { label: 'Pendiente', dot: 'bg-accent-400' },
+  PROCESSING: { label: 'En preparación', dot: 'bg-primary-300' },
+  SHIPPED: { label: 'Enviado', dot: 'bg-primary-600 dark:bg-primary-400' },
+  DELIVERED: { label: 'Entregado', dot: 'bg-green-600' },
+  CANCELLED: { label: 'Cancelado', dot: 'bg-red-600' },
 };
 
 // La transferencia solo se ofrece si la tienda configuró sus datos bancarios

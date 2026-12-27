@@ -12,14 +12,32 @@ model User {
   id            String          @id @default(cuid())
   email         String          @unique
   password      String
+  googleId      String?         @unique // solo en cuentas creadas con Google
   name          String
-  role          String          @default("USER")
+  role          String          @default("USUARIO")
   avatar        String?
   companies     CompanyMember[]
   orders        Order[]
+  addresses     Address[]
   refreshTokens RefreshToken[]
   createdAt     DateTime        @default(now())
   updatedAt     DateTime        @updatedAt
+}
+
+// Direcciones guardadas. Los pedidos copian la suya: editar o borrar una no cambia pedidos anteriores
+model Address {
+  id         String   @id @default(cuid())
+  userId     String
+  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  name       String
+  address    String
+  department String
+  city       String // municipio
+  isDefault  Boolean  @default(false)
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  @@index([userId])
 }
 
 model Company {
@@ -36,29 +54,29 @@ model Company {
 }
 
 model Role {
-  id          String          @id @default(cuid())
+  id          String           @id @default(cuid())
   companyId   String
-  company     Company         @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  company     Company          @relation(fields: [companyId], references: [id], onDelete: Cascade)
   name        String
   slug        String
   description String?
-  isSystem    Boolean         @default(false)
+  isSystem    Boolean          @default(false)
   permissions RolePermission[]
   members     CompanyMember[]
-  createdAt   DateTime        @default(now())
-  updatedAt   DateTime        @updatedAt
+  createdAt   DateTime         @default(now())
+  updatedAt   DateTime         @updatedAt
 
   @@unique([companyId, slug])
   @@index([companyId])
 }
 
 model Permission {
-  id          String          @id @default(cuid())
-  key         String          @unique
+  id          String           @id @default(cuid())
+  key         String           @unique
   description String?
   roles       RolePermission[]
-  createdAt   DateTime        @default(now())
-  updatedAt   DateTime        @updatedAt
+  createdAt   DateTime         @default(now())
+  updatedAt   DateTime         @updatedAt
 }
 
 model RolePermission {
@@ -92,14 +110,14 @@ model CompanyMember {
 }
 
 model Category {
-  id          String     @id @default(cuid())
-  name        String     @unique
-  slug        String     @unique
+  id          String    @id @default(cuid())
+  name        String    @unique
+  slug        String    @unique
   description String?
   image       String?
   products    Product[]
-  createdAt   DateTime   @default(now())
-  updatedAt   DateTime   @updatedAt
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
 }
 
 model Product {

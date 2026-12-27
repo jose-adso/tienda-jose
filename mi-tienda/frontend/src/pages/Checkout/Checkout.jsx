@@ -1,16 +1,20 @@
 import { useEffect, useRef, useState } from 'react';
 import { Navigate, useNavigate } from 'react-router-dom';
 import toast from 'react-hot-toast';
+import AddressFields from '../../components/address/AddressFields';
+import AddressText from '../../components/address/AddressText';
 import OrderSummary from '../../components/cart/OrderSummary';
 import Button from '../../components/ui/Button';
-import Input from '../../components/ui/Input';
 import { useAuth } from '../../context/AuthContext';
 import { useCart } from '../../context/CartContext';
-import { orderService, productService } from '../../services/api';
+import { addressService, orderService, productService } from '../../services/api';
 import { BANK_DETAILS, PAYMENT_METHODS } from '../../utils/orders';
 import { formatPrice, getTotals } from '../../utils/pricing';
 
 const availableMethods = Object.entries(PAYMENT_METHODS).filter(([id]) => id !== 'bank_transfer' || BANK_DETAILS);
+const NEW_ADDRESS = 'new';
+const optionClass =
+  'card flex items-start gap-4 p-4 cursor-pointer has-[:checked]:border-dark-950 has-[:checked]:ring-1 has-[:checked]:ring-dark-950 dark:has-[:checked]:border-white dark:has-[:checked]:ring-white';
 
 const Checkout = () => {
   const navigate = useNavigate();
@@ -19,7 +23,8 @@ const Checkout = () => {
   const [loading, setLoading] = useState(false);
   const orderPlaced = useRef(false);
 
-  const [firstName, ...lastName] = user.name.split(' ');
+  const [addresses, setAddresses] = useState(null);
+  const [selected, setSelected] = useState(NEW_ADDRESS);
 
   // El carrito puede llevar días guardado: usar precio y stock actuales antes de confirmar
   const syncCart = async () => {
@@ -46,6 +51,14 @@ const Checkout = () => {
 
   useEffect(() => {
     syncCart().then((changed) => changed && warnChanged());
+    // Si no se pueden cargar, siempre queda escribir la dirección a mano
+    addressService
+      .getAll()
+      .then(({ data }) => {
+        setAddresses(data.data.addresses);
+        setSelected(data.data.addresses.find((address) => address.isDefault)?.id ?? NEW_ADDRESS);
+      })
+      .catch(() => setAddresses([]));
   }, []);
 
   if (items.length === 0 && !orderPlaced.current) {
@@ -54,7 +67,8 @@ const Checkout = () => {
 
   const handleSubmit = async (e) => {
     e.preventDefault();
-    const { paymentMethod, ...shippingAddress } = Object.fromEntries(new FormData(e.currentTarget));
+    const { addressId, paymentMethod, saveAddress, ...typedAddress } = Object.fromEntries(new FormData(e.currentTarget));
+    const shippingAddress = addresses.find((address) => address.id === addressId) ?? typedAddress;
 
     setLoading(true);
     try {
@@ -68,6 +82,9 @@ const Checkout = () => {
         paymentMethod,
       });
       orderPlaced.current = true;
+      if (saveAddress) {
+        addressService.create(typedAddress).catch(() => toast.error('Tu pedido está hecho, pero no pudimos guardar la dirección.'));
+      }
       navigate(`/orders/${data.data.order.id}`, { replace: true, state: { justPlaced: true } });
       clearCart();
     } catch (error) {
@@ -84,24 +101,37 @@ const Checkout = () => {
         <div className="space-y-10">
           <fieldset>
             <legend className="heading-3 mb-5">¿A dónde lo enviamos?</legend>
-            <div className="grid sm:grid-cols-2 gap-4">
-              <Input label="Nombre" name="firstName" defaultValue={firstName} autoComplete="given-name" maxLength={200} required />
-              <Input label="Apellido" name="lastName" defaultValue={lastName.join(' ')} autoComplete="family-name" maxLength={200} required />
-              <Input label="Dirección" name="address" autoComplete="street-address" maxLength={200} wrapperClassName="sm:col-span-2" required />
-              <Input label="Ciudad" name="city" autoComplete="address-level2" maxLength={200} required />
-              <Input label="Estado" name="state" autoComplete="address-level1" maxLength={200} required />
-              <Input label="Código postal" name="zipCode" autoComplete="postal-code" inputMode="numeric" maxLength={12} required />
-              <Input label="País" name="country" defaultValue="México" autoComplete="country-name" maxLength={200} required />
-              <Input label="Teléfono" name="phone" type="tel" autoComplete="tel" pattern="[0-9+\(\)\s\-]{8,20}" title="Entre 8 y 20 dígitos" wrapperClassName="sm:col-span-2" required />
-            </div>
+            {!addresses && <div className="skeleton h-28" role="status" aria-label="Cargando direcciones" />}
+            {addresses?.length > 0 && (
+              <div className="space-y-3 mb-5">
+                {[...addresses, { id: NEW_ADDRESS }].map((address) => (
+                  <label key={address.id} className={optionClass}>
+                    <input type="radio" name="addressId" value={address.id} checked={selected === address.id} onChange={() => setSelected(address.id)} className="w-5 h-5 mt-0.5 accent-dark-950 dark:accent-white" />
+                    <span>
+                      {address.id === NEW_ADDRESS ? <span className="font-semibold">Enviar a otra dirección</span> : <AddressText address={address} />}
+                      {address.isDefault && <span className="block text-sm muted">Predeterminada</span>}
+                    </span>
+                  </label>
+                ))}
+              </div>
+            )}
+            {addresses && selected === NEW_ADDRESS && (
+              <>
+                <AddressFields defaults={{ name: user.name }} />
+                <label className="flex items-center gap-3 mt-4 min-h-[44px] cursor-pointer">
+                  <input type="checkbox" name="saveAddress" defaultChecked={addresses.length === 0} className="w-5 h-5 accent-dark-950 dark:accent-white" />
+                  Guardar en mis direcciones
+                </label>
+              </>
+            )}
           </fieldset>
 
           <fieldset>
             <legend className="heading-3 mb-5">¿Cómo quieres pagar?</legend>
             <div className="space-y-3">
               {availableMethods.map(([id, label], index) => (
-                <label key={id} className="card flex items-center gap-4 p-4 cursor-pointer has-[:checked]:border-primary-600 has-[:checked]:bg-primary-50 dark:has-[:checked]:bg-primary-950">
-                  <input type="radio" name="paymentMethod" value={id} defaultChecked={index === 0} className="w-5 h-5 accent-primary-600" />
+                <label key={id} className={optionClass}>
+                  <input type="radio" name="paymentMethod" value={id} defaultChecked={index === 0} className="w-5 h-5 accent-dark-950 dark:accent-white" />
                   <span>
                     <span className="block font-semibold">{label}</span>
                     <span className="block text-sm muted">
@@ -125,7 +155,7 @@ const Checkout = () => {
             ))}
           </ul>
           <OrderSummary {...getTotals(total)} />
-          <Button type="submit" fullWidth size="lg" className="mt-6" isLoading={loading}>Confirmar pedido</Button>
+          <Button type="submit" fullWidth size="lg" className="mt-6" isLoading={loading} disabled={!addresses}>Confirmar pedido</Button>
         </section>
       </form>
     </div>

@@ -14,6 +14,7 @@ import { formatDate } from '../../utils/orders';
 import { isStrongPassword } from '../../utils/password';
 import { formatPrice } from '../../utils/pricing';
 import { ROLES, getRoleLabel } from '../../utils/roles';
+import AddressesTab from './AddressesTab';
 
 const ProfileTab = () => {
   const { user, updateProfile } = useAuth();
@@ -179,6 +180,7 @@ const SecurityTab = () => {
 const tabs = {
   profile: { label: 'Datos', Content: ProfileTab },
   orders: { label: 'Pedidos', Content: OrdersTab },
+  addresses: { label: 'Direcciones', Content: AddressesTab },
   wishlist: { label: 'Favoritos', Content: WishlistTab },
   security: { label: 'Seguridad', Content: SecurityTab },
 };
@@ -197,7 +199,7 @@ const Profile = () => {
             key={id}
             to={`/profile?tab=${id}`}
             aria-current={activeTab === id ? 'page' : undefined}
-            className={`py-3 -mb-px border-b-2 font-semibold ${activeTab === id ? '!border-primary-600' : '!border-transparent muted hover:text-dark-900 dark:hover:text-white'}`}
+            className={`py-3 -mb-px border-b-2 font-semibold ${activeTab === id ? '!border-dark-950 dark:!border-white' : '!border-transparent muted hover:text-dark-900 dark:hover:text-white'}`}
           >
             {label}
           </Link>

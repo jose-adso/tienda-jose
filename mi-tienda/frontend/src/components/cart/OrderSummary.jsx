@@ -16,7 +16,7 @@ const OrderSummary = ({ subtotal, shipping, tax, total, showShippingHint = false
           Te faltan <strong>{formatPrice(FREE_SHIPPING_OVER - subtotal)}</strong> para el envío gratis
         </p>
         <div className="h-1.5 rounded-full bg-dark-100 dark:bg-dark-800 overflow-hidden">
-          <div className="h-full bg-accent-400" style={{ width: `${Math.min(100, (subtotal / FREE_SHIPPING_OVER) * 100)}%` }} />
+          <div className="h-full bg-dark-950 dark:bg-white" style={{ width: `${Math.min(100, (subtotal / FREE_SHIPPING_OVER) * 100)}%` }} />
         </div>
       </div>
     )}

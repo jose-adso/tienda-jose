@@ -8,7 +8,7 @@ import { ensureUserMembership } from '../utils/rbac.js';
 // Registro de usuario
 export const register = async (req, res, next) => {
   try {
-    const { email, password, name } = req.body;
+    const { email, password, name, address } = req.body;
 
     // Verificar si el usuario ya existe
     const existingUser = await prisma.user.findUnique({
@@ -31,7 +31,8 @@ export const register = async (req, res, next) => {
         email,
         password: hashedPassword,
         name,
-        role: 'CLIENTE',
+        role: 'USUARIO',
+        addresses: { create: { ...address, isDefault: true } },
       },
       select: {
         id: true,
@@ -42,7 +43,7 @@ export const register = async (req, res, next) => {
       },
     });
 
-    await ensureUserMembership(user.id, 'CLIENTE');
+    await ensureUserMembership(user.id, 'USUARIO');
 
     const tokens = await issueTokens(user);
 

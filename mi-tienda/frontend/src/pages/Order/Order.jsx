@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { Link, useLocation, useParams } from 'react-router-dom';
 import { FiCheckCircle } from 'react-icons/fi';
 import toast from 'react-hot-toast';
+import AddressText from '../../components/address/AddressText';
 import OrderSummary from '../../components/cart/OrderSummary';
 import Button from '../../components/ui/Button';
 import OrderStatusBadge from '../../components/ui/OrderStatusBadge';
@@ -50,12 +51,10 @@ const Order = () => {
     );
   }
 
-  const address = order.shippingAddress;
-
   return (
     <div className="container-custom py-8 md:py-12">
       {justPlaced && order.status === 'PENDING' && (
-        <p className="flex items-center gap-3 mb-8 p-4 rounded-lg bg-primary-100 text-primary-900 dark:bg-primary-900 dark:text-primary-100 font-semibold">
+        <p className="flex items-center gap-3 mb-8 p-4 border-l-4 !border-green-600 bg-dark-50 dark:bg-dark-900 font-semibold">
           <FiCheckCircle size={22} className="shrink-0" />
           Recibimos tu pedido. Puedes seguir su estado desde esta página.
         </p>
@@ -85,13 +84,7 @@ const Order = () => {
           <OrderSummary {...order} />
           <div>
             <h2 className="font-semibold mb-1">Envío</h2>
-            <p className="muted">
-              {address.firstName} {address.lastName}<br />
-              {address.address}<br />
-              {address.city}, {address.state} {address.zipCode}<br />
-              {address.country}<br />
-              Tel. {address.phone}
-            </p>
+            <div className="muted"><AddressText address={order.shippingAddress} /></div>
           </div>
           <div>
             <h2 className="font-semibold mb-1">Pago</h2>

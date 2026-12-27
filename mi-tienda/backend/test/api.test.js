@@ -1,65 +1,17 @@
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
-import { execSync } from 'node:child_process';
-import { mkdtempSync, rmSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import path from 'node:path';
+import { PASSWORD, address, startServer } from '../testing/server.js';
 
-const dir = mkdtempSync(path.join(tmpdir(), 'tienda-test-'));
-Object.assign(process.env, {
-  DATABASE_URL: `file:${path.join(dir, 'test.db').replace(/\\/g, '/')}`,
-  JWT_SECRET: 'secreto-solo-para-pruebas-0123456789abcdef',
-  NODE_ENV: 'test',
-  ADMIN_EMAIL: 'root@test.local',
-});
-
-const PASSWORD = 'Prueba!123';
-const address = {
-  firstName: 'Ana', lastName: 'Ruiz', address: 'Calle 1', city: 'CDMX',
-  state: 'CDMX', zipCode: '01000', country: 'México', phone: '5555555555',
-};
-let prisma, server, base, product, admin, superadmin;
-
-const api = async (method, url, { body, token } = {}) => {
-  const res = await fetch(base + url, {
-    method,
-    headers: { 'content-type': 'application/json', ...(token && { authorization: `Bearer ${token}` }) },
-    body: body && JSON.stringify(body),
-  });
-  return { status: res.status, ...(await res.json()) };
-};
-
-let counter = 0;
-const newUser = async (role) => {
-  const email = `user${++counter}@test.local`;
-  const { data } = await api('POST', '/auth/register', { body: { email, password: PASSWORD, name: `Persona ${counter}` } });
-  if (role) await prisma.user.update({ where: { id: data.user.id }, data: { role } });
-  return { ...data.user, ...data.tokens };
-};
-const order = (token, items, extra) =>
-  api('POST', '/orders', { token, body: { items, shippingAddress: address, paymentMethod: 'cash_on_delivery', ...extra } });
+let prisma, base, api, newUser, order, product, admin, superadmin, stop;
 const stock = async () => (await prisma.product.findUnique({ where: { id: product.id } })).stock;
 
 before(async () => {
-  execSync('npx prisma db push --skip-generate', { stdio: 'ignore' });
-  prisma = (await import('../src/config/db.js')).default;
-  const { default: app } = await import('../src/app.js');
-  await (await import('../src/utils/rbac.js')).ensureDefaultRBAC({ adminEmail: 'root@test.local', adminPassword: PASSWORD });
-  server = app.listen(0);
-  base = `http://localhost:${server.address().port}/api`;
-  const category = await prisma.category.create({ data: { name: 'Calzado', slug: 'calzado' } });
-  product = await prisma.product.create({
-    data: { name: 'Nike Air', slug: 'nike-air', description: 'Tenis de prueba', price: 100.1, stock: 10, images: '["/uploads/a.png"]', categoryId: category.id },
-  });
+  ({ prisma, base, api, newUser, order, product, stop } = await startServer());
   admin = await newUser('ADMINISTRADOR');
   superadmin = (await api('POST', '/auth/login', { body: { identifier: 'root@test.local', password: PASSWORD } })).data;
 });
 
-after(async () => {
-  server?.close();
-  await prisma?.$disconnect();
-  rmSync(dir, { recursive: true, force: true, maxRetries: 5 });
-});
+after(() => stop?.());
 
 test('un cliente no puede cambiarse el rol; el superadmin sí, y puede volver', async () => {
   const user = await newUser();
@@ -79,7 +31,7 @@ test('un administrador no puede crear, editar ni borrar superadministradores', a
   assert.equal((await api('PUT', `/users/${root}`, { token, body: { email: 'x@x.com' } })).status, 403);
   assert.equal((await api('DELETE', `/users/${root}`, { token })).status, 403);
   await api('PUT', `/users/${user.id}`, { token, body: { role: 'SUPERADMIN' } });
-  assert.equal((await prisma.user.findUnique({ where: { id: user.id } })).role, 'CLIENTE');
+  assert.equal((await prisma.user.findUnique({ where: { id: user.id } })).role, 'USUARIO');
   assert.equal((await api('PATCH', `/users/${user.id}/role`, { token, body: { role: 'VENDEDOR' } })).status, 200);
 });
 
@@ -124,7 +76,7 @@ test('pedido: total calculado en servidor, stock descontado y devuelto una vez',
   assert.deepEqual([subtotal, tax, shipping, total], [300.3, 48.05, 99, 447.35]);
   assert.equal(items[0].price, 100.1);
   assert.deepEqual(items[0].product.images, ['/uploads/a.png']);
-  assert.equal(shippingAddress.city, 'CDMX');
+  assert.equal(shippingAddress.city, 'Medellín');
   assert.equal(await stock(), initial - 3);
 
   const other = await newUser();
@@ -143,7 +95,7 @@ test('pedido: rechaza cantidades negativas, exceso de stock y datos incompletos'
   assert.equal((await order(token, [{ productId: product.id, quantity: 999 }])).status, 409);
   // Si falla un producto no debe quedar descontado el stock del anterior
   assert.equal((await order(token, [...one, { productId: 'no-existe', quantity: 1 }])).status, 404);
-  assert.equal((await order(token, one, { shippingAddress: { ...address, phone: '' } })).status, 400);
+  assert.equal((await order(token, one, { shippingAddress: { ...address, city: '' } })).status, 400);
   assert.equal((await order(token, one, { paymentMethod: 'gratis' })).status, 400);
   assert.equal(await stock(), initial);
 });
@@ -175,4 +127,40 @@ test('subidas: solo administradores y solo imágenes', async () => {
   };
   assert.equal((await upload((await newUser()).accessToken, 'a.png', 'image/png')).status, 403);
   assert.equal((await upload(admin.accessToken, 'a.html', 'image/png')).status, 400);
+});
+
+test('métricas: solo admin, comparan periodos por día local y excluyen cancelados', async () => {
+  const { accessToken, id: userId } = await newUser();
+  assert.equal((await api('GET', '/stats', { token: accessToken })).status, 403);
+  assert.equal((await api('GET', '/stats?days=5', { token: admin.accessToken })).status, 400);
+  assert.equal((await api('GET', '/stats', { token: admin.accessToken })).data.daily.length, 30);
+
+  const { getStats } = await import('../src/services/statsService.js');
+  const create = (createdAt, total, status = 'DELIVERED') =>
+    prisma.order.create({
+      data: {
+        orderNumber: `S-${createdAt}-${status}`, userId, status, total, subtotal: total, tax: 0, shipping: 0,
+        shippingAddress: '{}', billingAddress: '{}', paymentMethod: 'cash_on_delivery', createdAt: new Date(createdAt),
+        items: { create: [{ productId: product.id, quantity: 2, price: total / 2 }] },
+      },
+    });
+  // Fecha pasada para no mezclarse con los pedidos de las otras pruebas
+  await create('2020-06-10T18:00:00Z', 200);
+  await create('2020-06-11T03:00:00Z', 100); // 22:00 del día 10 en Bogotá
+  await create('2020-06-10T19:00:00Z', 999, 'CANCELLED');
+  await create('2020-06-02T18:00:00Z', 50); // periodo anterior
+
+  const stats = await getStats(7, new Date('2020-06-10T23:00:00Z'));
+  assert.deepEqual(stats.current, { sales: 300, orders: 2, averageOrder: 150, newCustomers: 0 });
+  assert.equal(stats.previous.sales, 50);
+  assert.equal(stats.daily[0].date, '2020-06-04');
+  assert.deepEqual(stats.daily.at(-1), { date: '2020-06-10', sales: 300, orders: 2 });
+  assert.equal(stats.topProducts[0].units, 4);
+});
+
+test('admin: busca pedidos por cliente', async () => {
+  const user = await newUser();
+  await order(user.accessToken, [{ productId: product.id, quantity: 1 }]);
+  const { data } = await api('GET', `/orders/all?search=${encodeURIComponent(user.email.toUpperCase())}`, { token: admin.accessToken });
+  assert.deepEqual(data.orders.map((item) => item.user.email), [user.email]);
 });

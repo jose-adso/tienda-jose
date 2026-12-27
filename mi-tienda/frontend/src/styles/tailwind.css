@@ -37,7 +37,7 @@
   }
 
   .btn-primary {
-    @apply btn bg-primary-600 text-white hover:bg-primary-700 active:bg-primary-800;
+    @apply btn bg-dark-950 text-white hover:bg-dark-700 dark:bg-white dark:text-dark-950 dark:hover:bg-dark-200;
   }
 
   .btn-secondary {
@@ -96,10 +96,13 @@
     @apply text-lg md:text-xl leading-snug;
   }
 
-  /* Etiqueta de precio colgante: solo para ofertas */
+  /* Solo para ofertas */
   .price-tag {
-    clip-path: polygon(0 50%, 12px 0, 100% 0, 100% 100%, 12px 100%);
-    @apply inline-flex items-center bg-accent-400 text-dark-950 font-bold pl-5 pr-2.5 py-1 text-sm tabular-nums;
+    @apply inline-flex items-center bg-sale text-white font-bold px-2 py-0.5 text-sm tabular-nums;
+  }
+
+  .sale-price {
+    @apply text-sale dark:text-sale-light;
   }
 
   .container-custom {

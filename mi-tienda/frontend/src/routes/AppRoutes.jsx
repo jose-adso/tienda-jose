@@ -15,16 +15,13 @@ import Profile from '../pages/Profile/Profile';
 import NotFound from '../pages/NotFound/NotFound';
 
 // Los clientes no necesitan descargar el panel
+const AdminLayout = lazy(() => import('../components/layout/AdminLayout'));
+const AdminDashboard = lazy(() => import('../pages/Admin/AdminDashboard'));
 const AdminProducts = lazy(() => import('../pages/Admin/AdminProducts'));
 const AdminOrders = lazy(() => import('../pages/Admin/AdminOrders'));
+const AdminUsers = lazy(() => import('../pages/Admin/AdminUsers'));
 
 const privatePage = (page) => <PrivateRoute>{page}</PrivateRoute>;
-const adminPage = (page) => (
-  <AdminRoute>
-    <Suspense fallback={<p className="muted">Cargando…</p>}>{page}</Suspense>
-  </AdminRoute>
-);
-
 const AppRoutes = () => (
   <Routes>
     <Route path="/" element={<Layout />}>
@@ -37,8 +34,22 @@ const AppRoutes = () => (
       <Route path="checkout" element={privatePage(<Checkout />)} />
       <Route path="orders/:id" element={privatePage(<Order />)} />
       <Route path="profile" element={privatePage(<Profile />)} />
-      <Route path="admin/products" element={adminPage(<AdminProducts />)} />
-      <Route path="admin/orders" element={adminPage(<AdminOrders />)} />
+      <Route path="*" element={<NotFound />} />
+    </Route>
+    <Route
+      path="/admin"
+      element={
+        <AdminRoute>
+          <Suspense fallback={null}>
+            <AdminLayout />
+          </Suspense>
+        </AdminRoute>
+      }
+    >
+      <Route index element={<AdminDashboard />} />
+      <Route path="orders" element={<AdminOrders />} />
+      <Route path="products" element={<AdminProducts />} />
+      <Route path="users" element={<AdminUsers />} />
       <Route path="*" element={<NotFound />} />
     </Route>
   </Routes>

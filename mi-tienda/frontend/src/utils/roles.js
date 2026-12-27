@@ -12,4 +12,4 @@ export const isAdminRole = (role) =>
   role === 'SUPERADMIN' || role === 'ADMINISTRADOR';
 
 export const getRoleLabel = (role) =>
-  roleLabels[role] || roleLabels.CLIENTE;
+  roleLabels[role] || roleLabels.USUARIO;

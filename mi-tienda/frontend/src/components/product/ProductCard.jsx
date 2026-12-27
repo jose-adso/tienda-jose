@@ -30,13 +30,13 @@ const ProductCard = ({ product }) => {
             className={`w-full h-full object-cover transition-transform duration-500 motion-safe:group-hover:scale-[1.03] ${soldOut ? 'opacity-50 grayscale' : ''}`}
           />
           {discount > 0 && !soldOut && <span className="price-tag absolute top-3 left-3">-{discount}%</span>}
-          {soldOut && <span className="absolute top-3 left-3 px-2.5 py-1 rounded-md bg-dark-900 text-white text-sm font-semibold">Agotado</span>}
+          {soldOut && <span className="absolute top-3 left-3 px-2 py-0.5 bg-dark-950 text-white text-sm font-semibold">Agotado</span>}
         </div>
 
         <div className="pt-3 pr-12">
           <h3 className="font-semibold leading-snug line-clamp-2 group-hover:underline underline-offset-4">{product.name}</h3>
           <p className="mt-1 flex flex-wrap items-baseline gap-x-2 tabular-nums">
-            <span className="font-bold">{formatPrice(product.price)}</span>
+            <span className={`font-bold ${discount > 0 ? 'sale-price' : ''}`}>{formatPrice(product.price)}</span>
             {discount > 0 && (
               <span className="text-sm muted">
                 <span className="sr-only">Antes </span>

@@ -7,8 +7,10 @@
     "install:all": "npm run install:backend && npm run install:frontend",
     "install:backend": "cd mi-tienda/backend && npm install",
     "install:frontend": "cd mi-tienda/frontend && npm install",
-    "test": "cd mi-tienda/backend && npm test",
+    "test": "cd mi-tienda/backend && npm test && cd ../frontend && npm test",
     "build": "cd mi-tienda/frontend && npm run build",
-    "start": "cd mi-tienda/backend && npm start"
+    "start": "cd mi-tienda/backend && npm start",
+    "test:e2e": "cd mi-tienda/frontend && npm run test:e2e",
+    "lint": "cd mi-tienda/backend && npm run lint && cd ../frontend && npm run lint"
   }
 }

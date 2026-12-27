@@ -23,4 +23,4 @@ export const issueTokens = async (user) => {
 // El superadministrador configurado por entorno puede volver a su rol después de probar otro
 export const canSwitchRole = (user) =>
   (process.env.NODE_ENV !== 'production' || process.env.ENABLE_ROLE_SWITCH === 'true') &&
-  (user.role === 'SUPERADMIN' || (!!process.env.ADMIN_EMAIL && user.email === process.env.ADMIN_EMAIL));
+  (user.role === 'SUPERADMIN' || (!!process.env.ADMIN_EMAIL && user.email === process.env.ADMIN_EMAIL.trim().toLowerCase()));

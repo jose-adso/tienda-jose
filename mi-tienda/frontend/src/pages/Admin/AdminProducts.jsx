@@ -1,8 +1,7 @@
-'use client';
-
 import { useState, useEffect } from 'react';
 import { FiPlus, FiEdit, FiTrash2 } from 'react-icons/fi';
 import { productService, categoryService } from '../../services/api';
+import { LoadError, PageHeader, Pagination, SearchBox, Th } from '../../components/admin/AdminUI';
 import Button from '../../components/ui/Button';
 import ProductForm from '../../components/admin/ProductForm';
 import { getImageUrl } from '../../utils/imageUrl';
@@ -16,25 +15,26 @@ const AdminProducts = () => {
   const [showForm, setShowForm] = useState(false);
   const [editingProduct, setEditingProduct] = useState(null);
   const [currentPage, setCurrentPage] = useState(1);
-  const [totalPages, setTotalPages] = useState(1);
-  const [total, setTotal] = useState(0);
+  const [pagination, setPagination] = useState(null);
+  const [search, setSearch] = useState('');
+  const [error, setError] = useState(false);
 
    // Cargar productos y categorías
    const loadData = async () => {
      try {
        setLoading(true);
        const [productsRes, categoriesRes] = await Promise.all([
-         productService.getAll({ page: currentPage, limit: 12 }),
+         productService.getAll({ page: currentPage, limit: 12, search: search || undefined }),
          categoryService.getAll(),
        ]);
 
        setProducts(productsRes.data.data.products);
        setCategories(categoriesRes.data.data.categories);
-       setTotal(productsRes.data.data.pagination.total);
-       setTotalPages(productsRes.data.data.pagination.totalPages);
-     } catch (error) {
-       toast.error('Error al cargar los datos');
-       console.error('Error loading data:', error);
+       setPagination(productsRes.data.data.pagination);
+       setError(false);
+     } catch (err) {
+       console.error('Error loading data:', err);
+       setError(true);
      } finally {
        setLoading(false);
      }
@@ -42,7 +42,7 @@ const AdminProducts = () => {
 
   useEffect(() => {
     loadData();
-  }, [currentPage]);
+  }, [currentPage, search]);
 
   // Crear producto
   const handleCreate = async (productData) => {
@@ -102,163 +102,95 @@ const AdminProducts = () => {
     setEditingProduct(null);
   };
 
-  if (loading && products.length === 0) {
-    return (
-      <p className="muted">Cargando…</p>
-    );
-  }
-
   return (
     <>
-      <div>
-        <div className="flex flex-wrap justify-between items-center gap-4 mb-6">
-          <h1 className="heading-2">Productos ({total})</h1>
+      <PageHeader title="Productos">
+        <div className="flex flex-wrap gap-3 w-full sm:w-auto">
+          <SearchBox
+            label="Buscar productos"
+            onSearch={(value) => {
+              setSearch(value);
+              setCurrentPage(1);
+            }}
+          />
           <Button onClick={handleCreateClick} icon={<FiPlus />}>
             Agregar producto
           </Button>
         </div>
+      </PageHeader>
 
-        {/* Lista de Productos */}
-        <div className="card overflow-hidden">
-          <div className="overflow-x-auto">
-            <table className="w-full">
-              <thead className="bg-dark-50 dark:bg-dark-800/50">
+      {error && <LoadError onRetry={loadData} />}
+      {!pagination && !error && <div className="skeleton h-96" role="status" aria-label="Cargando productos" />}
+      {pagination && !error && products.length === 0 && (
+        <p className="card p-10 text-center muted">{search ? 'Ningún producto coincide con la búsqueda.' : 'Aún no hay productos. Agrega el primero.'}</p>
+      )}
+
+      {!error && products.length > 0 && (
+        <div className={`card overflow-hidden transition-opacity ${loading ? 'opacity-50' : ''}`}>
+          <div className="relative overflow-x-auto">
+            <table className="w-full min-w-[720px]">
+              <thead className="bg-dark-50 dark:bg-dark-950 border-b">
                 <tr>
-                  <th className="px-6 py-3 text-left text-sm font-semibold">
-                    Producto
-                  </th>
-                  <th className="px-6 py-3 text-left text-sm font-semibold">
-                    Precio
-                  </th>
-                  <th className="px-6 py-3 text-left text-sm font-semibold">
-                    Stock
-                  </th>
-                  <th className="px-6 py-3 text-left text-sm font-semibold">
-                    Categoría
-                  </th>
-                  <th className="px-6 py-3 text-right text-sm font-semibold">
-                    Acciones
-                  </th>
+                  <Th>Producto</Th>
+                  <Th>Categoría</Th>
+                  <Th className="!text-right">Precio</Th>
+                  <Th>Stock</Th>
+                  <Th className="!text-right">Acciones</Th>
                 </tr>
               </thead>
-              <tbody className="bg-white dark:bg-dark-900 divide-y divide-dark-200 dark:divide-dark-800">
-{products.map((product) => {
-  const imageUrl = product.images && product.images.length > 0 
-    ? getImageUrl(product.images[0])
-    : '/placeholder.svg';
-
-  return (
-    <tr key={product.id} className="hover:bg-dark-50 dark:hover:bg-dark-800/50">
-      <td className="px-6 py-4 whitespace-nowrap">
-        <div className="flex items-center">
-          <div className="flex-shrink-0 h-12 w-12">
-            <img
-              className="h-12 w-12 rounded-lg object-cover"
-              src={imageUrl}
-              alt={product.name}
-              onError={(e) => {
-                e.target.src = '/placeholder.svg';
-              }}
-            />
-          </div>
-          <div className="ml-4">
-            <div className="text-sm font-medium text-dark-900 dark:text-white">
-              {product.name}
-            </div>
-            <div className="text-sm text-dark-500 dark:text-dark-400">
-              {product.sku && `SKU ${product.sku}`}
-            </div>
-          </div>
-        </div>
-      </td>
-      <td className="px-6 py-4 whitespace-nowrap">
-        <div className="text-sm text-dark-900 dark:text-white font-medium">
-          {formatPrice(product.price)}
-        </div>
-        {product.comparePrice && (
-          <div className="text-sm muted line-through">
-            {formatPrice(product.comparePrice)}
-          </div>
-        )}
-      </td>
-      <td className="px-6 py-4 whitespace-nowrap">
-        <span className={`inline-flex px-2 py-1 text-xs font-semibold rounded-full ${
-          product.stock > 10
-            ? 'bg-green-100 text-green-800 dark:bg-green-900/30 dark:text-green-400'
-            : product.stock > 0
-            ? 'bg-yellow-100 text-yellow-800 dark:bg-yellow-900/30 dark:text-yellow-400'
-            : 'bg-red-100 text-red-800 dark:bg-red-900/30 dark:text-red-400'
-        }`}>
-          {product.stock}
-        </span>
-      </td>
-      <td className="px-6 py-4 whitespace-nowrap text-sm text-dark-500 dark:text-dark-400">
-        {categories.find(cat => cat.id === product.categoryId)?.name || 'Sin categoría'}
-      </td>
-      <td className="px-6 py-4 whitespace-nowrap text-right text-sm font-medium">
-        <div className="flex justify-end space-x-2">
-          <button
-            onClick={() => handleEditClick(product)}
-            aria-label={`Editar ${product.name}`}
-            className="btn-icon"
-          >
-            <FiEdit size={18} />
-          </button>
-          <button
-            onClick={() => handleDelete(product.id)}
-            aria-label={`Eliminar ${product.name}`}
-            className="btn-icon text-red-600 dark:text-red-400"
-          >
-            <FiTrash2 size={18} />
-          </button>
-        </div>
-      </td>
-    </tr>
-  );
-})}
+              <tbody className="divide-y">
+                {products.map((product) => (
+                  <tr key={product.id}>
+                    <td className="px-4 py-3">
+                      <div className="flex items-center gap-3">
+                        <img src={getImageUrl(product.images[0])} alt="" className="h-12 w-12 rounded-md object-cover bg-dark-100 dark:bg-dark-800" />
+                        <div>
+                          <p className="font-semibold">{product.name}</p>
+                          {product.sku && <p className="text-sm muted">{product.sku}</p>}
+                        </div>
+                      </div>
+                    </td>
+                    <td className="px-4 py-3">{product.category?.name}</td>
+                    <td className="px-4 py-3 text-right tabular-nums">
+                      <p className="font-semibold">{formatPrice(product.price)}</p>
+                      {product.comparePrice && <p className="text-sm muted"><span className="sr-only">Antes </span><s>{formatPrice(product.comparePrice)}</s></p>}
+                    </td>
+                    <td className="px-4 py-3 whitespace-nowrap">
+                      {product.stock === 0 ? (
+                        <span className="font-semibold text-red-600 dark:text-red-400">Agotado</span>
+                      ) : (
+                        <>
+                          <span className="tabular-nums">{product.stock}</span>
+                          {product.stock <= 5 && <span className="ml-2 text-sm font-medium text-accent-700 dark:text-accent-400">Bajo</span>}
+                        </>
+                      )}
+                    </td>
+                    <td className="px-2 py-3 text-right whitespace-nowrap">
+                      <button type="button" onClick={() => handleEditClick(product)} aria-label={`Editar ${product.name}`} className="btn-icon">
+                        <FiEdit size={18} />
+                      </button>
+                      <button type="button" onClick={() => handleDelete(product.id)} aria-label={`Eliminar ${product.name}`} className="btn-icon text-red-600 dark:text-red-400">
+                        <FiTrash2 size={18} />
+                      </button>
+                    </td>
+                  </tr>
+                ))}
               </tbody>
             </table>
           </div>
-
-          {/* Paginación */}
-          {totalPages > 1 && (
-            <div className="px-6 py-3 border-t border-dark-200 dark:border-dark-800 flex items-center justify-between">
-              <div className="text-sm text-dark-700 dark:text-dark-300">
-                Página {currentPage} de {totalPages}
-              </div>
-              <div className="flex space-x-2">
-                <Button
-                  variant="outline"
-                  size="sm"
-                  onClick={() => setCurrentPage(prev => Math.max(prev - 1, 1))}
-                  disabled={currentPage === 1}
-                >
-                  Anterior
-                </Button>
-                <Button
-                  variant="outline"
-                  size="sm"
-                  onClick={() => setCurrentPage(prev => Math.min(prev + 1, totalPages))}
-                  disabled={currentPage === totalPages}
-                >
-                  Siguiente
-                </Button>
-              </div>
-            </div>
-          )}
+          <Pagination pagination={pagination} onChange={setCurrentPage} />
         </div>
+      )}
 
-        {/* Formulario Modal */}
-        {showForm && (
-          <ProductForm
-            product={editingProduct}
-            categories={categories}
-            onSubmit={editingProduct ? handleUpdate : handleCreate}
-            onClose={handleCloseForm}
-            onCategoryCreated={() => loadData()}
-          />
-        )}
-      </div>
+      {showForm && (
+        <ProductForm
+          product={editingProduct}
+          categories={categories}
+          onSubmit={editingProduct ? handleUpdate : handleCreate}
+          onClose={handleCloseForm}
+          onCategoryCreated={() => loadData()}
+        />
+      )}
     </>
   );
 };

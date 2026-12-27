@@ -1,6 +1,7 @@
 import { forwardRef } from 'react';
 import { Link } from 'react-router-dom';
 import { FcGoogle } from 'react-icons/fc';
+import { getApiUrl } from '../../utils/apiConfig';
 import clsx from 'clsx';
 
 const variants = {
@@ -43,8 +44,19 @@ Button.displayName = 'Button';
 
 export default Button;
 
-export const GoogleButton = ({ children, ...props }) => (
-  <Button variant="outline" icon={<FcGoogle size={20} />} {...props}>
-    {children || 'Continuar con Google'}
-  </Button>
-);
+// Solo aparece si Google está configurado. `from` es la página a la que volver tras identificarse
+export const GoogleButton = ({ from }) =>
+  import.meta.env.VITE_GOOGLE_CLIENT_ID ? (
+    <Button
+      variant="outline"
+      fullWidth
+      size="lg"
+      icon={<FcGoogle size={20} />}
+      onClick={() => {
+        sessionStorage.setItem('returnTo', JSON.stringify(from));
+        window.location.href = `${getApiUrl()}/auth/google`;
+      }}
+    >
+      Continuar con Google
+    </Button>
+  ) : null;

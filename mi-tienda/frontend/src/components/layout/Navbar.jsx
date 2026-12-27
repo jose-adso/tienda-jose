@@ -72,7 +72,7 @@ const Navbar = ({ onOpenCart }) => {
     { to: '/profile', label: 'Mi perfil', icon: <FiUser /> },
     { to: '/profile?tab=orders', label: 'Mis pedidos', icon: <FiPackage /> },
     { to: '/profile?tab=wishlist', label: 'Favoritos', icon: <FiHeart /> },
-    ...(isAdminRole(user?.role) ? [{ to: '/admin/orders', label: 'Administración', icon: <FiSettings /> }] : []),
+    ...(isAdminRole(user?.role) ? [{ to: '/admin', label: 'Administración', icon: <FiSettings /> }] : []),
   ];
 
   const accountMenu = (
@@ -98,13 +98,13 @@ const Navbar = ({ onOpenCart }) => {
   };
 
   const linkClass = (path) =>
-    `font-medium underline-offset-8 decoration-2 decoration-primary-600 dark:decoration-primary-400 ${isActive(path) ? 'underline' : 'hover:underline'}`;
+    `font-medium underline-offset-8 decoration-2 ${isActive(path) ? 'underline' : 'hover:underline'}`;
 
   return (
     <header className="sticky top-0 z-40 bg-white dark:bg-dark-950 border-b">
       <div className="container-custom flex items-center gap-2 h-16 md:h-[72px]">
         <Link to="/" className="heading-3 !text-2xl mr-auto lg:mr-8" aria-label="Tienda, inicio">
-          tienda<span className="text-primary-600 dark:text-primary-400">.</span>
+          tienda
         </Link>
 
         <nav aria-label="Principal" className="hidden lg:flex items-center gap-7 mr-auto">
@@ -124,7 +124,7 @@ const Navbar = ({ onOpenCart }) => {
         {isAuthenticated ? (
           <div ref={profileRef} className="relative hidden lg:block">
             <button type="button" className="btn-icon" onClick={() => setIsProfileOpen(!isProfileOpen)} aria-expanded={isProfileOpen} aria-label="Mi cuenta">
-              <span className="w-8 h-8 rounded-full bg-primary-600 text-white font-semibold flex items-center justify-center">
+              <span className="w-8 h-8 rounded-full bg-dark-950 text-white dark:bg-white dark:text-dark-950 font-semibold flex items-center justify-center">
                 {user.name.charAt(0).toUpperCase()}
               </span>
             </button>
@@ -147,7 +147,7 @@ const Navbar = ({ onOpenCart }) => {
         <button type="button" onClick={onOpenCart} className="btn-icon relative" aria-label={`Abrir carrito, ${itemCount} artículos`}>
           <FiShoppingBag size={20} />
           {itemCount > 0 && (
-            <span className="absolute top-0.5 right-0.5 min-w-[20px] h-5 px-1 rounded-full bg-primary-600 text-white text-xs font-semibold flex items-center justify-center tabular-nums">
+            <span className="absolute top-0.5 right-0.5 min-w-[20px] h-5 px-1 rounded-full bg-dark-950 text-white dark:bg-white dark:text-dark-950 text-xs font-semibold flex items-center justify-center tabular-nums">
               {itemCount > 99 ? '99+' : itemCount}
             </span>
           )}

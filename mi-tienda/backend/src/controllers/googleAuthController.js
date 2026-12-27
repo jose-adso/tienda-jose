@@ -33,28 +33,35 @@ if (isGoogleConfigured) {
       },
       async (accessToken, refreshToken, profile, done) => {
         try {
-          const email = profile.emails[0].value.toLowerCase();
-
-          let user = await prisma.user.findUnique({
-            where: { email },
-          });
+          let user = await prisma.user.findUnique({ where: { googleId: profile.id } });
 
           if (!user) {
+            const { value, verified } = profile.emails?.[0] ?? {};
+            if (!value || verified !== true) return done(null, false);
+            const email = value.toLowerCase();
+
+            // No se unen cuentas por email: el registro no lo verifica, así que otra persona pudo
+            // registrarlo antes con su contraseña y conservaría el acceso
+            if (await prisma.user.findUnique({ where: { email } })) {
+              return done(null, false, { code: 'google_account_exists' });
+            }
+
             // Crear usuario si no existe
             user = await prisma.user.create({
               data: {
                 email,
+                googleId: profile.id,
                 // Cuenta sin contraseña propia: se guarda una aleatoria inutilizable
                 password: await hashPassword(crypto.randomBytes(32).toString('hex')),
-                name: profile.displayName,
+                name: profile.displayName || email.split('@')[0],
                 avatar: profile.photos?.[0]?.value,
-                role: 'CLIENTE',
+                role: 'USUARIO',
               },
             });
             logger.info(`Usuario creado con Google: ${user.email}`);
           }
 
-          await ensureUserMembership(user.id, user.role || 'CLIENTE');
+          await ensureUserMembership(user.id, user.role);
           return done(null, user);
         } catch (error) {
           logger.error('Error en autenticación Google:', error);
@@ -78,10 +85,10 @@ export const googleAuth = (req, res, next) => {
 // Callback de Google
 export const googleAuthCallback = (req, res, next) => {
   if (!isGoogleConfigured) return redirectNotConfigured(res);
-  passport.authenticate('google', { session: false }, async (err, user) => {
+  passport.authenticate('google', { session: false }, async (err, user, info) => {
     if (err || !user) {
-      logger.error('Error en callback de Google:', err);
-      return res.redirect(`${getFrontendOrigin()}/login?error=google_auth_failed`);
+      if (err) logger.error('Error en callback de Google:', err);
+      return res.redirect(`${getFrontendOrigin()}/login?error=${info?.code ?? 'google_auth_failed'}`);
     }
 
     try {

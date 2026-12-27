@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
-import Button from '../../components/ui/Button';
+import AddressFields from '../../components/address/AddressFields';
+import Button, { GoogleButton } from '../../components/ui/Button';
 import Input from '../../components/ui/Input';
 import PasswordRequirements from '../../components/ui/PasswordRequirements';
 import { useAuthActions } from '../../hooks/useAuth';
@@ -23,6 +24,7 @@ const Register = () => {
   const handleSubmit = async (e) => {
     e.preventDefault();
     const { name, email, password, confirmPassword } = formData;
+    const { address, department, city } = Object.fromEntries(new FormData(e.currentTarget));
 
     const newErrors = {};
     if (!isStrongPassword(password)) newErrors.password = 'La contraseña aún no cumple los requisitos';
@@ -31,7 +33,7 @@ const Register = () => {
     if (Object.keys(newErrors).length > 0) return;
 
     setIsSubmitting(true);
-    const result = await register({ name, email, password });
+    const result = await register({ name, email, password, address: { address, department, city } });
     setIsSubmitting(false);
     if (result.success) navigate(from, { replace: true });
     else setErrors({ form: result.error });
@@ -46,6 +48,8 @@ const Register = () => {
         <form onSubmit={handleSubmit} className="space-y-5">
           <Input label="Nombre completo" autoComplete="name" minLength={2} maxLength={100} {...field('name')} />
           <Input label="Email" type="email" autoComplete="email" {...field('email')} />
+          <AddressFields withName={false} />
+          <p className="text-sm muted">Enviaremos tus pedidos a esta dirección. Podrás cambiarla o agregar otras.</p>
           <div>
             <Input label="Contraseña" type="password" autoComplete="new-password" maxLength={72} {...field('password')} />
             <PasswordRequirements password={formData.password} />
@@ -54,6 +58,7 @@ const Register = () => {
           {errors.form && <p role="alert" className="text-red-600 dark:text-red-400">{errors.form}</p>}
           <Button type="submit" fullWidth size="lg" isLoading={isSubmitting}>Crear cuenta</Button>
         </form>
+        <div className="mt-3"><GoogleButton from={from} /></div>
         <p className="mt-6">
           ¿Ya tienes cuenta?{' '}
           <Link to="/login" state={{ from }} className="link">Inicia sesión</Link>

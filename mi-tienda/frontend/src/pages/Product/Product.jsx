@@ -271,7 +271,7 @@ const Product = () => {
                     onClick={() => setSelectedImage(index)}
                     className={`shrink-0 w-20 md:w-24 aspect-square rounded-lg overflow-hidden border-2 transition-colors snap-start ${
                       selectedImage === index
-                        ? 'border-primary-600'
+                        ? 'border-dark-950 dark:border-white'
                         : '!border-transparent'
                     }`}
                   >
@@ -291,7 +291,7 @@ const Product = () => {
             <div>
               <h1 className="heading-2">{product.name}</h1>
               <div className="flex flex-wrap items-center gap-x-4 gap-y-2 mt-4 tabular-nums">
-                <span className="text-3xl font-bold">{formatPrice(product.price)}</span>
+                <span className={`text-3xl font-bold ${discount > 0 ? 'sale-price' : ''}`}>{formatPrice(product.price)}</span>
                 {discount > 0 && (
                   <>
                     <span className="text-lg muted">
@@ -333,7 +333,7 @@ const Product = () => {
                   className={`flex items-center gap-2 transition-colors ${
                     isFavorite(product.id)
                       ? 'text-red-500'
-                      : 'text-dark-600 dark:text-dark-400 hover:text-primary-600 dark:hover:text-primary-400'
+                      : 'text-dark-600 dark:text-dark-400 hover:text-dark-950 dark:hover:text-white'
                   }`}
                   aria-pressed={isFavorite(product.id)}
                 >
@@ -344,7 +344,7 @@ const Product = () => {
                   type="button"
                   onClick={handleShare}
                   aria-expanded={showShareOptions}
-                  className="flex items-center gap-2 text-dark-600 dark:text-dark-400 hover:text-primary-600 dark:hover:text-primary-400 transition-colors"
+                  className="flex items-center gap-2 text-dark-600 dark:text-dark-400 hover:text-dark-950 dark:hover:text-white transition-colors"
                 >
                   <FiShare2 />
                   <span>Compartir</span>
@@ -352,35 +352,11 @@ const Product = () => {
               </div>
 
               {showShareOptions && (
-                <div className="flex flex-wrap gap-2 rounded-xl border border-dark-200 bg-white p-2 shadow-sm dark:border-dark-700 dark:bg-dark-900">
-                  <button
-                    type="button"
-                    onClick={() => handleSocialShare('whatsapp')}
-                    className="rounded-lg bg-green-600 px-3 py-2 text-sm font-medium text-white transition hover:bg-green-500"
-                  >
-                    WhatsApp
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => handleSocialShare('facebook')}
-                    className="rounded-lg bg-blue-600 px-3 py-2 text-sm font-medium text-white transition hover:bg-blue-500"
-                  >
-                    Facebook
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => handleSocialShare('x')}
-                    className="rounded-lg bg-dark-900 px-3 py-2 text-sm font-medium text-white transition hover:bg-dark-700 dark:bg-dark-700 dark:hover:bg-dark-600"
-                  >
-                    X
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => handleSocialShare('copy')}
-                    className="rounded-lg border border-dark-300 px-3 py-2 text-sm font-medium text-dark-700 transition hover:bg-dark-50 dark:border-dark-600 dark:text-dark-200 dark:hover:bg-dark-800"
-                  >
-                    Copiar enlace
-                  </button>
+                <div className="flex flex-wrap gap-2">
+                  <Button size="sm" variant="outline" onClick={() => handleSocialShare('whatsapp')}>WhatsApp</Button>
+                  <Button size="sm" variant="outline" onClick={() => handleSocialShare('facebook')}>Facebook</Button>
+                  <Button size="sm" variant="outline" onClick={() => handleSocialShare('x')}>X</Button>
+                  <Button size="sm" variant="outline" onClick={() => handleSocialShare('copy')}>Copiar enlace</Button>
                 </div>
               )}
             </div>

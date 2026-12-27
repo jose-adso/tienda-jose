@@ -39,7 +39,7 @@ const Filters = ({ categories, filters, setFilters }) => {
                 aria-pressed={filters.category === slug}
                 onClick={() => setFilters({ category: slug })}
                 className={`w-full min-h-[44px] px-3 -mx-3 flex items-center justify-between rounded-lg text-left hover:bg-dark-100 dark:hover:bg-dark-900 ${
-                  filters.category === slug ? 'font-semibold text-primary-600 dark:text-primary-300' : ''
+                  filters.category === slug ? 'font-semibold bg-dark-100 dark:bg-dark-900' : ''
                 }`}
               >
                 {name}
@@ -65,7 +65,7 @@ const Filters = ({ categories, filters, setFilters }) => {
           type="checkbox"
           checked={filters.favorites}
           onChange={(e) => setFilters({ favorites: e.target.checked ? '1' : '' })}
-          className="w-5 h-5 accent-primary-600"
+          className="w-5 h-5 accent-dark-950 dark:accent-white"
         />
         Solo mis favoritos
       </label>

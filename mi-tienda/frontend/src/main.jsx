@@ -24,13 +24,13 @@ ReactDOM.createRoot(document.getElementById('root')).render(
               toastOptions={{
                 duration: 4000,
                 style: {
-                  background: '#151a17',
+                  background: '#121212',
                   color: '#fff',
-                  borderRadius: '0.5rem',
+                  borderRadius: '4px',
                 },
                 success: {
                   iconTheme: {
-                    primary: '#35a172',
+                    primary: '#2e9e5b',
                     secondary: '#fff',
                   },
                 },

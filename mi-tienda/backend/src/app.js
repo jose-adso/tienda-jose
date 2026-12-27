@@ -9,11 +9,13 @@ import passport from 'passport';
 import path from 'path';
 import { fileURLToPath } from 'url';
 import { errorHandler, notFoundHandler } from './middleware/errorMiddleware.js';
+import addressRoutes from './routes/addressRoutes.js';
 import authRoutes from './routes/authRoutes.js';
 import productRoutes from './routes/productRoutes.js';
 import categoryRoutes from './routes/categoryRoutes.js';
 import orderRoutes from './routes/orderRoutes.js';
 import userRoutes from './routes/userRoutes.js';
+import statsRoutes from './routes/statsRoutes.js';
 import uploadRoutes from './routes/uploadRoutes.js';
 import { logger } from './utils/logger.js';
 
@@ -112,6 +114,8 @@ app.use('/api/categories', categoryRoutes);
 app.use('/api/orders', orderRoutes);
 app.use('/api/users', userRoutes);
 app.use('/api/upload', uploadRoutes);
+app.use('/api/stats', statsRoutes);
+app.use('/api/addresses', addressRoutes);
 
 // Health check endpoint
 app.get('/api/health', (req, res) => {
@@ -134,6 +138,9 @@ app.get('/api', (req, res) => {
       categories: '/api/categories',
       orders: '/api/orders',
       users: '/api/users',
+      stats: '/api/stats',
+      addresses: '/api/addresses',
+      upload: '/api/upload',
     },
   });
 });

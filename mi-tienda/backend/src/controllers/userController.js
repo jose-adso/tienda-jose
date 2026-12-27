@@ -1,6 +1,6 @@
 import prisma from '../config/db.js';
 import { logger } from '../utils/logger.js';
-import { contains, getPagination, paginationMeta } from '../utils/query.js';
+import { contains, formatOrder, getPagination, paginationMeta } from '../utils/query.js';
 
 // Un administrador no puede modificar, eliminar ni crear superadministradores
 const rejectSuperAdminChange = (req, res, ...roles) => {
@@ -107,7 +107,7 @@ export const getUserById = async (req, res, next) => {
 
     res.status(200).json({
       success: true,
-      data: { user },
+      data: { user: { ...user, orders: user.orders.map(formatOrder) } },
     });
   } catch (error) {
     logger.error('Error obteniendo usuario:', error);

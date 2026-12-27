@@ -1,7 +1,7 @@
 import crypto from 'crypto';
 import prisma from '../config/db.js';
 import { logger } from '../utils/logger.js';
-import { formatOrder, getPagination, paginationMeta } from '../utils/query.js';
+import { contains, formatOrder, getPagination, paginationMeta } from '../utils/query.js';
 
 const orderInclude = {
   items: {
@@ -212,12 +212,19 @@ export const cancelOrder = async (req, res, next) => {
 // Admin: Obtener todas las órdenes
 export const getAllOrders = async (req, res, next) => {
   try {
-    const { status, userId } = req.query;
+    const { status, userId, search } = req.query;
     const pagination = getPagination(req.query, 20);
 
     const where = {};
     if (status) where.status = String(status);
     if (userId) where.userId = String(userId);
+    if (search) {
+      where.OR = [
+        { orderNumber: contains(search) },
+        { user: { name: contains(search) } },
+        { user: { email: contains(search) } },
+      ];
+    }
 
     const [orders, total] = await Promise.all([
       prisma.order.findMany({
@@ -280,9 +287,15 @@ export const updateOrderStatus = async (req, res, next) => {
     }
     if (status === 'CANCELLED' && current.status !== 'CANCELLED') await cancelAndRestock(current);
 
-    const order = await prisma.order.update({
-      where: { id },
+    // Solo si nadie lo cambió entretanto: un pedido recién cancelado no debe revivir
+    const { count } = await prisma.order.updateMany({
+      where: { id, status: status === 'CANCELLED' ? 'CANCELLED' : current.status },
       data: { status },
+    });
+    if (count === 0) throw httpError(409, 'El pedido cambió de estado, vuelve a intentarlo');
+
+    const order = await prisma.order.findUnique({
+      where: { id },
       include: {
         user: {
           select: {
@@ -299,7 +312,7 @@ export const updateOrderStatus = async (req, res, next) => {
     res.status(200).json({
       success: true,
       message: 'Estado de orden actualizado exitosamente',
-      data: { order },
+      data: { order: formatOrder(order) },
     });
   } catch (error) {
     logger.error('Error actualizando estado de orden:', error);

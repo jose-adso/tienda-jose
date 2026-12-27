@@ -5,9 +5,8 @@ import { logger } from '../utils/logger.js';
 
 // Configuración de multer para almacenamiento local
 const storage = multer.diskStorage({
-  destination: (req, file, cb) => {
-    cb(null, 'public/uploads/');
-  },
+  // Como texto (no función), multer crea la carpeta si no existe
+  destination: 'public/uploads/',
   filename: (req, file, cb) => {
     // Nombre aleatorio: no expone el nombre original ni se puede adivinar
     cb(null, `${crypto.randomUUID()}${path.extname(file.originalname).toLowerCase()}`);

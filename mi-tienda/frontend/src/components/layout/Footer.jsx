@@ -24,19 +24,19 @@ const columns = [
 ];
 
 const Footer = () => (
-  <footer className="mt-20 bg-primary-900 text-primary-100">
+  <footer className="mt-20 border-t bg-dark-50 dark:bg-dark-900 text-dark-600 dark:text-dark-400">
     <div className="container-custom py-12 md:py-16 grid gap-10 sm:grid-cols-2 lg:grid-cols-[2fr_1fr_1fr]">
       <div>
-        <p className="heading-2 text-white">tienda.</p>
+        <p className="heading-2 text-dark-950 dark:text-white">tienda</p>
         <p className="mt-3 max-w-xs">Envío gratis en compras mayores a {formatPrice(FREE_SHIPPING_OVER)}.</p>
       </div>
       {columns.map(({ title, links }) => (
         <nav key={title} aria-label={title}>
-          <h2 className="font-semibold text-white mb-3">{title}</h2>
+          <h2 className="font-semibold text-dark-950 dark:text-white mb-3">{title}</h2>
           <ul>
             {links.map(({ to, label }) => (
               <li key={to}>
-                <Link to={to} className="inline-block py-1.5 hover:text-white hover:underline underline-offset-4">
+                <Link to={to} className="inline-block py-1.5 hover:text-dark-950 dark:hover:text-white hover:underline underline-offset-4">
                   {label}
                 </Link>
               </li>

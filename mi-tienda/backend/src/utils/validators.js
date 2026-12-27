@@ -1,4 +1,4 @@
-import { body, validationResult } from 'express-validator';
+import { body, query, validationResult } from 'express-validator';
 
 // Middleware para manejar errores de validación
 export const validate = (req, res, next) => {
@@ -23,6 +23,28 @@ const strongPassword = (field) =>
     .matches(/^(?=.*[a-z])(?=.*[A-Z])(?=.*[!@#$%^&*(),.?":{}|<>])/)
     .withMessage('La contraseña debe contener una mayúscula, una minúscula y un carácter especial');
 
+const addressFields = ['name', 'address', 'department', 'city'];
+
+// Lista blanca de la dirección, siempre como texto
+export const pickAddress = (address) =>
+  Object.fromEntries(addressFields.map((field) => [field, String(address?.[field] ?? '').trim()]));
+
+const addressFieldRules = (prefix = '') =>
+  addressFields.map((field) =>
+    body(`${prefix}${field}`)
+      .isString()
+      .trim()
+      .isLength({ min: 1, max: 200 })
+      .withMessage('Completa todos los datos de la dirección'));
+
+export const addressValidations = [
+  ...addressFieldRules(),
+  body('isDefault')
+    .optional()
+    .isBoolean({ strict: true })
+    .withMessage('isDefault debe ser verdadero o falso'),
+];
+
 // Validaciones para registro
 export const registerValidations = [
   body('email')
@@ -35,6 +57,12 @@ export const registerValidations = [
     .trim()
     .isLength({ min: 2, max: 100 })
     .withMessage('El nombre debe tener entre 2 y 100 caracteres'),
+  // Quien se registra es quien recibe en su primera dirección
+  body('address')
+    .isObject()
+    .withMessage('La dirección es requerida')
+    .customSanitizer((address, { req }) => pickAddress({ ...address, name: req.body.name })),
+  ...addressFieldRules('address.'),
 ];
 
 // Validaciones para login
@@ -169,6 +197,14 @@ export const productUpdateValidations = [
   ...productOptionalFields,
 ];
 
+// Periodos que ofrece el panel
+export const statsValidations = [
+  query('days')
+    .optional()
+    .isIn(['7', '30', '90'])
+    .withMessage('El periodo debe ser de 7, 30 o 90 días'),
+];
+
 // Validaciones para categorías
 export const categoryValidations = [
   body('name')
@@ -187,8 +223,6 @@ export const categoryValidations = [
 ];
 
 // Validaciones para órdenes
-const addressFields = ['firstName', 'lastName', 'address', 'city', 'state', 'zipCode', 'country', 'phone'];
-
 export const PAYMENT_METHODS = ['cash_on_delivery', 'bank_transfer'];
 
 export const orderValidations = [
@@ -207,18 +241,13 @@ export const orderValidations = [
   body('shippingAddress')
     .isObject()
     .withMessage('La dirección de envío es requerida')
-    .customSanitizer((address) =>
-      Object.fromEntries(addressFields.map((field) => [field, String(address?.[field] ?? '').trim()]))),
-  ...addressFields.map((field) =>
-    body(`shippingAddress.${field}`)
-      .isLength({ min: 1, max: 200 })
-      .withMessage('Completa todos los datos de envío')),
+    .customSanitizer(pickAddress),
+  ...addressFieldRules('shippingAddress.'),
   body('billingAddress')
     .optional()
     .isObject()
     .withMessage('Dirección de facturación inválida')
-    .customSanitizer((address) =>
-      Object.fromEntries(addressFields.map((field) => [field, String(address?.[field] ?? '').trim().slice(0, 200)]))),
+    .customSanitizer(pickAddress),
   body('paymentMethod')
     .isIn(PAYMENT_METHODS)
     .withMessage('Método de pago inválido'),

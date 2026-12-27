@@ -99,23 +99,36 @@ export const categoryService = {
   delete: (id) => api.delete(`/categories/${id}`),
 };
 
+// Address Service (direcciones propias)
+export const addressService = {
+  getAll: () => api.get('/addresses'),
+  create: (data) => api.post('/addresses', data),
+  update: (id, data) => api.put(`/addresses/${id}`, data),
+  delete: (id) => api.delete(`/addresses/${id}`),
+};
+
 // Order Service
 export const orderService = {
   getMyOrders: (params) => api.get('/orders/my-orders', { params }),
   getById: (id) => api.get(`/orders/${id}`),
   create: (data) => api.post('/orders', data),
   cancel: (id) => api.patch(`/orders/${id}/cancel`),
-  getAll: (params) => api.get('/orders/all', { params }),
+  getAll: (params, config = {}) => api.get('/orders/all', { params, ...config }),
   updateStatus: (id, status) => api.patch(`/orders/${id}/status`, { status }),
 };
 
 // User Service (Admin)
 export const userService = {
-  getAll: (params) => api.get('/users', { params }),
+  getAll: (params, config = {}) => api.get('/users', { params, ...config }),
   getById: (id) => api.get(`/users/${id}`),
   update: (id, data) => api.put(`/users/${id}`, data),
   delete: (id) => api.delete(`/users/${id}`),
   updateRole: (id, role) => api.patch(`/users/${id}/role`, { role }),
+};
+
+// Stats Service (Admin)
+export const statsService = {
+  get: (days, config = {}) => api.get('/stats', { params: { days }, ...config }),
 };
 
 export default api;

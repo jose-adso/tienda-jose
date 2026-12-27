@@ -6,7 +6,7 @@ const PasswordRequirements = ({ password }) => (
     {passwordRules.map(({ text, test }) => {
       const met = test(password);
       return (
-        <li key={text} className={`flex items-center gap-2 ${met ? 'text-primary-600 dark:text-primary-300' : 'muted'}`}>
+        <li key={text} className={`flex items-center gap-2 ${met ? 'text-green-700 dark:text-green-400' : 'muted'}`}>
           {met ? <FiCheck size={14} aria-hidden /> : <FiCircle size={14} aria-hidden />}
           {text}
           <span className="sr-only">{met ? '(cumplido)' : '(pendiente)'}</span>

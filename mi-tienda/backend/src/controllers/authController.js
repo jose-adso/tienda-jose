@@ -1,7 +1,7 @@
 import prisma from '../config/db.js';
 import { hashPassword, comparePassword } from '../utils/hash.js';
 import { generateToken } from '../utils/jwt.js';
-import { issueTokens, canSwitchRole } from '../utils/session.js';
+import { issueTokens, toOwnUser } from '../utils/session.js';
 import { logger } from '../utils/logger.js';
 import { ensureUserMembership } from '../utils/rbac.js';
 
@@ -101,15 +101,15 @@ export const login = async (req, res, next) => {
       success: true,
       message: 'Login exitoso',
       data: {
-        user: {
+        user: toOwnUser({
           id: user.id,
           email: user.email,
           name: user.name,
           role: user.role,
+          activeRole: user.activeRole,
           avatar: user.avatar,
           createdAt: user.createdAt,
-          canSwitchRole: canSwitchRole(user),
-        },
+        }),
         tokens,
       },
     });
@@ -196,6 +196,7 @@ export const getProfile = async (req, res, next) => {
         email: true,
         name: true,
         role: true,
+        activeRole: true,
         avatar: true,
         createdAt: true,
         _count: {
@@ -206,7 +207,7 @@ export const getProfile = async (req, res, next) => {
 
     res.status(200).json({
       success: true,
-      data: { user: { ...user, canSwitchRole: canSwitchRole(user) } },
+      data: { user: toOwnUser(user) },
     });
   } catch (error) {
     logger.error('Error obteniendo perfil:', error);
@@ -230,6 +231,7 @@ export const updateProfile = async (req, res, next) => {
         email: true,
         name: true,
         role: true,
+        activeRole: true,
         avatar: true,
         updatedAt: true,
       },
@@ -240,7 +242,7 @@ export const updateProfile = async (req, res, next) => {
     res.status(200).json({
       success: true,
       message: 'Perfil actualizado exitosamente',
-      data: { user },
+      data: { user: toOwnUser(user) },
     });
   } catch (error) {
     logger.error('Error actualizando perfil:', error);
@@ -279,77 +281,26 @@ export const changePassword = async (req, res, next) => {
   }
 };
 
-// Cambiar el rol activo para probar la aplicación con otros permisos.
-// Solo para el superadministrador; en producción requiere ENABLE_ROLE_SWITCH=true.
+// Cambiar el rol activo del superadministrador
 export const switchRole = async (req, res, next) => {
   try {
-    if (!canSwitchRole(req.user)) {
-      return res.status(403).json({
-        success: false,
-        message: 'No tienes permiso para cambiar de rol',
-      });
+    if (!req.user.isSuperAdmin) {
+      return res.status(403).json({ success: false, message: 'No tienes permiso para realizar esta acción' });
     }
 
     const { role } = req.body;
-    const normalizedRole = String(role).toUpperCase().replace(/-/g, '_');
-    const validRoles = ['SUPERADMIN', 'ADMINISTRADOR', 'VENDEDOR', 'USUARIO', 'CLIENTE'];
-
-    if (!validRoles.includes(normalizedRole)) {
-      return res.status(400).json({
-        success: false,
-        message: 'Rol inválido',
-      });
+    if (!['SUPERADMIN', 'ADMINISTRADOR', 'VENDEDOR', 'USUARIO', 'CLIENTE'].includes(role)) {
+      return res.status(400).json({ success: false, message: 'Rol inválido' });
     }
-
-    const userId = req.user.id;
 
     const user = await prisma.user.update({
-      where: { id: userId },
-      data: { role: normalizedRole },
-      select: {
-        id: true,
-        email: true,
-        name: true,
-        role: true,
-        avatar: true,
-        createdAt: true,
-      },
+      where: { id: req.user.id },
+      data: { activeRole: role === 'SUPERADMIN' ? null : role },
+      select: { id: true, email: true, name: true, role: true, activeRole: true, avatar: true, createdAt: true },
     });
+    logger.info(`Usuario ${user.id} usa el rol ${role}`);
 
-    // Mantener sincronizado el rol de la membresía activa de empresa
-    const companyMember = await prisma.companyMember.findFirst({
-      where: { userId, isActive: true },
-    });
-
-    if (companyMember) {
-      const roleRecord = await prisma.role.findFirst({
-        where: {
-          companyId: companyMember.companyId,
-          name: normalizedRole,
-        },
-      });
-
-      if (roleRecord) {
-        await prisma.companyMember.update({
-          where: { id: companyMember.id },
-          data: { roleId: roleRecord.id },
-        });
-      }
-    }
-
-    await prisma.refreshToken.deleteMany({ where: { userId } });
-    const tokens = await issueTokens(user);
-
-    logger.info(`Usuario ${user.email} cambió de rol a ${user.role}`);
-
-    res.status(200).json({
-      success: true,
-      message: 'Rol cambiado exitosamente',
-      data: {
-        user: { ...user, canSwitchRole: canSwitchRole(user) },
-        tokens,
-      },
-    });
+    res.status(200).json({ success: true, message: 'Rol cambiado exitosamente', data: { user: toOwnUser(user) } });
   } catch (error) {
     logger.error('Error cambiando rol:', error);
     next(error);

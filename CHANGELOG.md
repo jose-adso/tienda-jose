@@ -3,12 +3,20 @@
 ## Sin publicar
 
 ### Añadido
+- `npm run db:demo` simula 10 vendedores con 40 productos, clientes, ventas de 6 meses, chats y avisos.
+- Sección «Vendedores» para administradores: filtro por vendedor, con sus ventas y lo que ha publicado. Gráficos de ventas diarias, semanales y mensuales, estado de los envíos, más vendidos, publicaciones recientes y novedades.
+- Campana de notificaciones con un solo sonido breve: mensajes, ventas, cancelaciones y cambios de envío.
+- Chat entre el cliente y quien vende el producto, desde la página del producto o el pedido, y chat con la administración.
+- El superadministrador cambia de rol desde la barra de navegación, también en producción, y siempre puede volver.
 - Vendedores: cada uno publica sus productos y ve solo sus ventas, con unidades e ingresos por producto.
 - El envío se sigue por producto, con el estado nuevo «En reparto». El cliente ve el de cada uno.
 - Si un vendedor cancela su parte, el stock vuelve y el cliente deja de pagarla.
 - Los administradores ven quién vende y cómo va cada envío.
 
 ### Cambiado
+- El superadministrador ya no es visible para nadie más, tampoco para los administradores.
+- `ENABLE_ROLE_SWITCH` ya no existe. `POST /api/auth/switch-role` ya no devuelve tokens: siguen valiendo los actuales.
+- Límite general de la API en producción: 3000 peticiones cada 15 minutos por IP (antes 600), por las consultas del chat.
 - **Los administradores ya no cambian el estado de los pedidos**, salvo de los productos que ellos publican.
 - Al actualizar una base existente, después de `npx prisma db push` hay que copiar el estado a los productos una sola vez: `UPDATE "OrderItem" SET "status" = (SELECT "status" FROM "Order" WHERE "Order"."id" = "OrderItem"."orderId");`
 

@@ -1,5 +1,6 @@
 import { verifyToken } from '../utils/jwt.js';
 import prisma from '../config/db.js';
+import { effectiveRole } from '../utils/session.js';
 
 const normalizeRoleName = (value) => value?.toUpperCase().replace(/-/g, '_');
 
@@ -36,6 +37,7 @@ export const authenticate = async (req, res, next) => {
         email: true,
         name: true,
         role: true,
+        activeRole: true,
         avatar: true,
         companies: {
           where: { isActive: true },
@@ -77,6 +79,8 @@ export const authenticate = async (req, res, next) => {
 
     req.user = {
       ...user,
+      role: effectiveRole(user),
+      isSuperAdmin: user.role === 'SUPERADMIN', // solo para cambiar de rol; los permisos dependen de `role`
       permissions: [...permissions],
     };
     next();

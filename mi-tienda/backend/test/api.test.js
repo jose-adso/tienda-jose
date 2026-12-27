@@ -20,7 +20,7 @@ test('un cliente no puede cambiarse el rol; el superadmin sí, y puede volver', 
   assert.equal((await api('POST', '/auth/switch-role', { token: user.accessToken, body: { role: 'SUPERADMIN' } })).status, 403);
   const down = await api('POST', '/auth/switch-role', { token: superadmin.tokens.accessToken, body: { role: 'CLIENTE' } });
   assert.equal(down.data.user.role, 'CLIENTE');
-  const up = await api('POST', '/auth/switch-role', { token: down.data.tokens.accessToken, body: { role: 'SUPERADMIN' } });
+  const up = await api('POST', '/auth/switch-role', { token: superadmin.tokens.accessToken, body: { role: 'SUPERADMIN' } });
   assert.equal(up.data.user.role, 'SUPERADMIN');
 });
 
@@ -28,10 +28,10 @@ test('un administrador no puede crear, editar ni borrar superadministradores', a
   const user = await newUser();
   const root = superadmin.user.id;
   const token = admin.accessToken;
-  assert.equal((await api('PATCH', `/users/${user.id}/role`, { token, body: { role: 'SUPERADMIN' } })).status, 403);
-  assert.equal((await api('PATCH', `/users/${root}/role`, { token, body: { role: 'CLIENTE' } })).status, 403);
-  assert.equal((await api('PUT', `/users/${root}`, { token, body: { email: 'x@x.com' } })).status, 403);
-  assert.equal((await api('DELETE', `/users/${root}`, { token })).status, 403);
+  assert.equal((await api('PATCH', `/users/${user.id}/role`, { token, body: { role: 'SUPERADMIN' } })).status, 400);
+  assert.equal((await api('PATCH', `/users/${root}/role`, { token, body: { role: 'CLIENTE' } })).status, 404);
+  assert.equal((await api('PUT', `/users/${root}`, { token, body: { email: 'x@x.com' } })).status, 404);
+  assert.equal((await api('DELETE', `/users/${root}`, { token })).status, 404);
   await api('PUT', `/users/${user.id}`, { token, body: { role: 'SUPERADMIN' } });
   assert.equal((await prisma.user.findUnique({ where: { id: user.id } })).role, 'USUARIO');
   assert.equal((await api('PATCH', `/users/${user.id}/role`, { token, body: { role: 'VENDEDOR' } })).status, 200);

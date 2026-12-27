@@ -1,10 +1,12 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link, NavLink, useLocation, useNavigate } from 'react-router-dom';
-import { FiHeart, FiLogOut, FiMenu, FiMoon, FiPackage, FiSearch, FiSettings, FiShoppingBag, FiSun, FiUser, FiX } from 'react-icons/fi';
+import { FiHeart, FiLogOut, FiMenu, FiMessageCircle, FiMoon, FiPackage, FiSearch, FiSettings, FiShoppingBag, FiSun, FiUser, FiX } from 'react-icons/fi';
 import { useAuth } from '../../context/AuthContext';
 import { useCart } from '../../context/CartContext';
 import { useTheme } from '../../context/ThemeContext';
 import { isAdminRole, isSellerRole } from '../../utils/roles';
+import NotificationBell from './NotificationBell';
+import RoleSwitcher from './RoleSwitcher';
 
 const navLinks = [
   { name: 'Todo', path: '/shop' },
@@ -71,12 +73,14 @@ const Navbar = ({ onOpenCart }) => {
   const accountLinks = [
     { to: '/profile', label: 'Mi perfil', icon: <FiUser /> },
     { to: '/profile?tab=orders', label: 'Mis pedidos', icon: <FiPackage /> },
+    { to: '/messages', label: 'Mensajes', icon: <FiMessageCircle /> },
     { to: '/profile?tab=wishlist', label: 'Favoritos', icon: <FiHeart /> },
     ...(isSellerRole(user?.role) ? [{ to: '/admin', label: isAdminRole(user.role) ? 'Administración' : 'Mis ventas', icon: <FiSettings /> }] : []),
   ];
 
   const accountMenu = (
     <>
+      <RoleSwitcher className="xl:hidden p-2" />
       {accountLinks.map(({ to, label, icon }) => (
         <Link key={to} to={to} className="flex items-center gap-3 px-4 min-h-[44px] rounded-lg hover:bg-dark-100 dark:hover:bg-dark-800">
           {icon}
@@ -117,9 +121,13 @@ const Navbar = ({ onOpenCart }) => {
 
         <SearchForm className="hidden md:block w-56 xl:w-72 mr-2" />
 
+        <RoleSwitcher className="hidden xl:block w-48 shrink-0" />
+
         <button type="button" onClick={toggleTheme} className="btn-icon" aria-label={darkMode ? 'Usar tema claro' : 'Usar tema oscuro'}>
           {darkMode ? <FiSun size={20} /> : <FiMoon size={20} />}
         </button>
+
+        {isAuthenticated && <NotificationBell />}
 
         {isAuthenticated ? (
           <div ref={profileRef} className="relative hidden lg:block">

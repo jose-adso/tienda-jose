@@ -5,7 +5,7 @@ Ninguna toca la base de datos de desarrollo: cada una crea la suya y la borra al
 | Comando (desde la raíz) | Qué comprueba | Duración |
 |---|---|---|
 | `npm test` | API completa y cálculos del frontend | unos 15 s |
-| `npm run test:e2e` | La tienda en Chrome, rol por rol | entre 35 y 75 s |
+| `npm run test:e2e` | La tienda en Chrome, rol por rol | alrededor de 1 minuto |
 | `npm run lint` | Errores de código en backend y frontend | unos 10 s |
 
 `test:e2e` necesita Google Chrome. Con Edge: `E2E_BROWSER=msedge npm run test:e2e`.
@@ -18,8 +18,9 @@ Ninguna toca la base de datos de desarrollo: cada una crea la suya y la borra al
 | `features.test.js` | Registro, tokens, perfil, direcciones, categorías, productos, imágenes, estados de pedido y usuarios |
 | `api.test.js` | Seguridad de sesión, totales, stock, cancelaciones, búsqueda y métricas |
 | `sellers.test.js` | Varios vendedores: privacidad, envío por partes, cancelación parcial, totales, y administradores sin poder modificar |
+| `chat.test.js` | Privacidad del chat, avisos, rol activo del superadministrador y que nadie más lo vea |
 | `google.test.js` | Acceso completo contra un Google simulado: alta, regreso, email ya usado, email sin verificar y petición falsificada |
-| `production.test.js` | Bloqueo tras 10 intentos, errores sin detalles internos y cambio de rol desactivado |
+| `production.test.js` | Bloqueo tras 10 intentos, errores sin detalles internos y cambio de rol |
 
 ## Navegador (`mi-tienda/frontend/e2e`)
 
@@ -30,18 +31,19 @@ Ninguna toca la base de datos de desarrollo: cada una crea la suya y la borra al
 - **CLIENTE y USUARIO:** compran, pero no ven ni abren el panel.
 - **VENDEDOR:** ve solo sus ventas y productos, cambia el envío, y el cliente y el administrador ven el avance.
 - **ADMINISTRADOR:** métricas, producto completo con imagen, consulta de pedidos y roles, sin tocar superadministradores.
-- **SUPERADMIN:** asigna cualquier rol, prueba otro y vuelve.
-- **Accesibilidad y móvil:** 19 pantallas en claro y oscuro con axe (WCAG A/AA) y a 375 px de ancho.
+- **SUPERADMIN:** asigna cualquier rol, y cambia el suyo desde la barra, en escritorio y móvil.
+- **Chat y campana:** cliente, vendedor y administrador conversan; el aviso suena una sola vez.
+- **Accesibilidad y móvil:** 24 pantallas en claro y oscuro con axe (WCAG A/AA) y a 375 px de ancho.
 
 ## Último resultado (26 de diciembre de 2026)
 
 | Comprobación | Resultado |
 |---|---|
-| API | 297 de 297 |
+| API | 367 de 367 |
 | Cálculos del frontend | 4 de 4 |
-| Recorridos en Chrome | 11 de 11 |
+| Recorridos en Chrome | 12 de 12 |
 | Lint y compilación | Sin errores |
-| Cobertura de la API | 92,75 % de las líneas, medida antes de añadir las pruebas de Google |
+| Cobertura de la API | 92,75 % de las líneas, medida antes de añadir las pruebas de Google y del chat |
 | `npm audit` | Frontend: 0. Backend: 2 avisos moderados, solo en `nodemon` (desarrollo) |
 
 ## Sin probar

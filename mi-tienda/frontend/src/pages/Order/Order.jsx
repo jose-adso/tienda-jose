@@ -79,6 +79,7 @@ const Order = () => {
                 <Link to={`/product/${item.product.slug}`} className="font-semibold hover:underline underline-offset-4">{item.product.name}</Link>
                 <p className="muted">{item.quantity} × {formatPrice(item.price)}</p>
                 {isSplit && <OrderStatusBadge status={item.status} />}
+                <Link to={`/messages?product=${item.product.id}`} className="link block w-fit">Escribir al vendedor</Link>
               </div>
               <p className={`font-bold tabular-nums ${item.status === 'CANCELLED' && isSplit ? 'line-through muted' : ''}`}>{formatPrice(item.price * item.quantity)}</p>
             </li>

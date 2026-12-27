@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { FiArrowDown, FiArrowUp, FiChevronRight } from 'react-icons/fi';
-import { LoadError, PageHeader } from '../../components/admin/AdminUI';
+import { FiChevronRight } from 'react-icons/fi';
+import { Delta, LoadError, PageHeader, Panel } from '../../components/admin/AdminUI';
 import SalesChart from '../../components/admin/SalesChart';
 import Button from '../../components/ui/Button';
 import OrderStatusBadge from '../../components/ui/OrderStatusBadge';
@@ -11,32 +11,6 @@ import { formatPrice } from '../../utils/pricing';
 
 const PERIODS = [7, 30, 90];
 const OPEN_STATUSES = ['PENDING', 'PROCESSING', 'SHIPPED', 'OUT_FOR_DELIVERY'];
-
-const Delta = ({ current, previous, days }) => {
-  if (!previous) return <p className="text-sm muted">Sin datos de los {days} días anteriores</p>;
-  const change = Math.round((current / previous - 1) * 100);
-  const Icon = change < 0 ? FiArrowDown : FiArrowUp;
-
-  return (
-    <p className="text-sm muted">
-      <span className={`font-semibold ${change < 0 ? 'text-red-600 dark:text-red-400' : 'text-green-700 dark:text-green-400'}`}>
-        {change !== 0 && <Icon size={14} className="inline mr-1 -mt-0.5" aria-hidden />}
-        {change > 0 && '+'}{change}%
-      </span>{' '}
-      vs. {days} días anteriores
-    </p>
-  );
-};
-
-const Panel = ({ title, action, className = '', children }) => (
-  <section className={`card p-5 ${className}`}>
-    <div className="flex items-center justify-between gap-4 mb-4">
-      <h2 className="font-semibold">{title}</h2>
-      {action}
-    </div>
-    {children}
-  </section>
-);
 
 const AdminDashboard = () => {
   const [days, setDays] = useState(30);

@@ -8,17 +8,22 @@ Hay cinco roles. El registro siempre crea cuentas con rol **USUARIO**, aunque la
 | Carrito y favoritos (se guardan en el navegador) | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
 | Comprar, ver y cancelar sus pedidos | — | ✅ | ✅ | ✅ | ✅ | ✅ |
 | Gestionar su perfil, contraseña y direcciones | — | ✅ | ✅ | ✅ | ✅ | ✅ |
+| Recibir notificaciones, preguntar por un producto a quien lo vende | — | ✅ | ✅ | ✅ | ✅ | ✅ |
+| Escribir a la administración | — | ✅ | ✅ | ✅ | — | — |
+| Responder las preguntas sobre los productos que subió | — | — | — | ✅ | ✅ | ✅ ³ |
+| Responder el chat de ayuda | — | — | — | — | ✅ | ✅ |
 | Ver el resumen de ventas de toda la tienda | — | — | — | — | ✅ | ✅ |
+| Ver qué publicó y cuánto vendió cada vendedor | — | — | — | — | ✅ | ✅ |
 | Publicar productos con imágenes, y editar o borrar los propios | — | — | — | ✅ | ✅ | ✅ |
 | Ver sus ventas y cambiar el envío de los productos que subió | — | — | — | ✅ | ✅ | ✅ ³ |
 | Editar o borrar productos de cualquiera; gestionar categorías | — | — | — | — | ✅ | ✅ |
 | Consultar todos los pedidos, sin modificarlos | — | — | — | — | ✅ | ✅ |
 | Ver, editar y borrar usuarios | — | — | — | — | ✅ ¹ | ✅ |
 | Asignar roles | — | — | — | — | ✅ ¹ | ✅ |
-| Probar la tienda con otro rol | — | — | — | — | — | ✅ ² |
+| Cambiar de rol desde la barra de navegación | — | — | — | — | — | ✅ ² |
 
-¹ Excepto sobre superadministradores: no puede crearlos, editarlos ni borrarlos.
-² En producción solo si `ENABLE_ROLE_SWITCH=true`. La cuenta de `ADMIN_EMAIL` siempre puede volver a su rol.
+¹ Excepto superadministradores: no los ve, ni puede crearlos, editarlos o borrarlos.
+² Tiene exactamente los permisos del rol elegido y conserva siempre el selector para volver.
 ³ También atiende los productos de la tienda, los que no tienen vendedor.
 
 Sin sesión la API responde `401`; con sesión pero sin permiso, `403`.
@@ -27,6 +32,8 @@ Sin sesión la API responde `401`; con sesión pero sin permiso, `403`.
 
 - **El envío solo lo cambia quien subió el producto.** Los administradores ven el estado de cada parte, pero la API les responde `403` si intentan cambiar la de otra persona. En «Mis ventas» gestionan únicamente lo que hayan publicado ellos.
 - **Un vendedor no ve nada de los demás:** ni sus productos en el panel, ni sus ventas, ni el total del pedido o el email del cliente. Sí ve el nombre y la dirección, que necesita para enviar.
+- **El SUPERADMIN es invisible para los demás.** No sale en la lista de usuarios; sus productos y respuestas aparecen como «Tienda» o «Administración». Si compra o pregunta como cliente, sí se ve su nombre, como el de cualquiera.
+- **El chat de un producto es privado** entre el cliente y quien lo vende: los administradores no lo leen.
 - USUARIO y CLIENTE pueden hacer exactamente lo mismo.
 - El rol se lee de la base de datos en cada petición: un cambio se aplica al instante, sin esperar a que caduque el token.
 - Los pedidos y las direcciones son privados: pedir los de otra persona devuelve `404`. El administrador ve los pedidos ajenos solo por `/api/orders/all`.

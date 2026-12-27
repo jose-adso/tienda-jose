@@ -2,15 +2,8 @@ import prisma from '../config/db.js';
 import { logger } from '../utils/logger.js';
 import { contains, formatOrder, getPagination, paginationMeta } from '../utils/query.js';
 
-// Un administrador no puede modificar, eliminar ni crear superadministradores
-const rejectSuperAdminChange = (req, res, ...roles) => {
-  if (req.user.role === 'SUPERADMIN' || !roles.includes('SUPERADMIN')) return false;
-  res.status(403).json({
-    success: false,
-    message: 'Solo un superadministrador puede gestionar superadministradores',
-  });
-  return true;
-};
+// Para los demás, los superadministradores no existen
+const isHidden = (user, viewer) => user.role === 'SUPERADMIN' && viewer.role !== 'SUPERADMIN';
 
 // Admin: Obtener todos los usuarios
 export const getUsers = async (req, res, next) => {
@@ -18,7 +11,7 @@ export const getUsers = async (req, res, next) => {
     const { search } = req.query;
     const pagination = getPagination(req.query, 20);
 
-    const where = {};
+    const where = req.user.role === 'SUPERADMIN' ? {} : { role: { not: 'SUPERADMIN' } };
     if (search) {
       where.OR = [
         { name: contains(search) },
@@ -98,7 +91,7 @@ export const getUserById = async (req, res, next) => {
       },
     });
 
-    if (!user) {
+    if (!user || isHidden(user, req.user)) {
       return res.status(404).json({
         success: false,
         message: 'Usuario no encontrado',
@@ -127,14 +120,12 @@ export const updateUser = async (req, res, next) => {
       where: { id },
     });
 
-    if (!existingUser) {
+    if (!existingUser || isHidden(existingUser, req.user)) {
       return res.status(404).json({
         success: false,
         message: 'Usuario no encontrado',
       });
     }
-
-    if (rejectSuperAdminChange(req, res, existingUser.role)) return;
 
     // Si se cambia el email, verificar que no exista
     if (email && email !== existingUser.email) {
@@ -197,14 +188,12 @@ export const deleteUser = async (req, res, next) => {
       where: { id },
     });
 
-    if (!user) {
+    if (!user || isHidden(user, req.user)) {
       return res.status(404).json({
         success: false,
         message: 'Usuario no encontrado',
       });
     }
-
-    if (rejectSuperAdminChange(req, res, user.role)) return;
 
     await prisma.user.delete({
       where: { id },
@@ -229,7 +218,7 @@ export const updateUserRole = async (req, res, next) => {
     const { role } = req.body;
 
     const normalizedRole = String(role).toUpperCase().replace(/-/g, '_');
-    const validRoles = ['SUPERADMIN', 'ADMINISTRADOR', 'VENDEDOR', 'USUARIO', 'CLIENTE'];
+    const validRoles = [...(req.user.role === 'SUPERADMIN' ? ['SUPERADMIN'] : []), 'ADMINISTRADOR', 'VENDEDOR', 'USUARIO', 'CLIENTE'];
     if (!validRoles.includes(normalizedRole)) {
       return res.status(400).json({
         success: false,
@@ -242,14 +231,12 @@ export const updateUserRole = async (req, res, next) => {
       select: { id: true, role: true },
     });
 
-    if (!targetUser) {
+    if (!targetUser || isHidden(targetUser, req.user)) {
       return res.status(404).json({
         success: false,
         message: 'Usuario no encontrado',
       });
     }
-
-    if (rejectSuperAdminChange(req, res, targetUser.role, normalizedRole)) return;
 
     const adminRoles = ['ADMINISTRADOR', 'SUPERADMIN'];
     if (adminRoles.includes(targetUser.role) && !adminRoles.includes(normalizedRole)) {
@@ -285,7 +272,7 @@ export const updateUserRole = async (req, res, next) => {
 
     const user = await prisma.user.update({
       where: { id },
-      data: { role: normalizedRole },
+      data: { role: normalizedRole, activeRole: null },
       select: {
         id: true,
         email: true,

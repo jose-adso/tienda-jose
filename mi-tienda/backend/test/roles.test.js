@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { readdirSync, readFileSync } from 'node:fs';
 import { ROLES, startServer } from '../testing/server.js';
 
-const PREFIX = { address: '/addresses', auth: '/auth', product: '/products', category: '/categories', order: '/orders', user: '/users', stats: '/stats', upload: '/upload' };
+const PREFIX = { chat: '/chats', notification: '/notifications', address: '/addresses', auth: '/auth', product: '/products', category: '/categories', order: '/orders', user: '/users', stats: '/stats', upload: '/upload' };
 const SELLERS = ['VENDEDOR', 'ADMINISTRADOR', 'SUPERADMIN'];
 const ADMINS = ['ADMINISTRADOR', 'SUPERADMIN'];
 
@@ -56,7 +56,18 @@ const matrix = [
   ['DELETE', '/users/:id', ADMINS, 404],
   ['PATCH', '/users/:id/role', ADMINS, 400],
 
+  ['GET', '/chats', ROLES, 200],
+  ['POST', '/chats', ROLES, 400],
+  ['GET', '/chats/:id', ROLES, 404],
+  ['POST', '/chats/:id/messages', ROLES, 400],
+  ['GET', '/notifications', ROLES, 200],
+  ['PATCH', '/notifications/read', ROLES, 200],
+
   ['GET', '/stats', ADMINS, 200],
+  ['GET', '/stats/sellers', ADMINS, 200],
+  ['GET', '/stats/sellers/:id', ADMINS, 404],
+  ['GET', '/stats/sellers/:id/products', ADMINS, 404],
+  ['GET', '/stats/sellers/:id/activity', ADMINS, 404],
   ['POST', '/upload/image', SELLERS, 400],
   ['POST', '/upload/images', SELLERS, 400],
 ];
@@ -134,7 +145,7 @@ test('un cambio de rol se aplica al instante, también a los tokens ya emitidos'
 test('asignar roles: el superadministrador, cualquiera; el administrador, todos menos SUPERADMIN', async () => {
   const user = await ctx.newUser();
   const assign = (actor, role) => ctx.api('PATCH', `/users/${user.id}/role`, { token: tokens[actor], body: { role } });
-  for (const role of ROLES) assert.equal((await assign('ADMINISTRADOR', role)).status, role === 'SUPERADMIN' ? 403 : 200, role);
+  for (const role of ROLES) assert.equal((await assign('ADMINISTRADOR', role)).status, role === 'SUPERADMIN' ? 400 : 200, role);
   for (const role of ROLES) assert.equal((await assign('SUPERADMIN', role)).status, 200, role);
   assert.equal((await assign('SUPERADMIN', 'DUEÑO')).status, 400);
 });

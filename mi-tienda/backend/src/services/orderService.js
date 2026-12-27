@@ -1,4 +1,6 @@
 import prisma from '../config/db.js';
+import { recordActivity } from './activityService.js';
+import { notify, sellerIds } from './notificationService.js';
 import { contains, formatOrder, paginationMeta } from '../utils/query.js';
 
 export const TAX_RATE = 0.19;
@@ -12,11 +14,35 @@ export const httpError = (status, message) => Object.assign(new Error(message), 
 export const ownedBy = ({ id, role }) =>
   role === 'SUPERADMIN' ? { OR: [{ sellerId: id }, { sellerId: null }] } : { sellerId: id };
 
+export const isSoldBy = (user, product) =>
+  product.sellerId === user.id || (user.role === 'SUPERADMIN' && !product.sellerId);
+
+const SELLER_EVENTS = {
+  SALE: { notice: 'Nueva venta: prepara el envío', activity: 'Vendió' },
+  CANCELLED: { notice: 'El cliente canceló un pedido', activity: 'Le cancelaron' },
+};
+
+// Avisa a cada vendedor del pedido, una vez a cada uno, y lo anota en sus novedades
+export const notifySellers = async (orderId, type) => {
+  const { notice, activity } = SELLER_EVENTS[type];
+  const order = await prisma.order.findUnique({
+    where: { id: orderId },
+    include: { items: { include: { product: { select: { name: true, sellerId: true } } } } },
+  });
+  const sellers = new Set(order.items.map(({ product }) => product.sellerId));
+  const userIds = await Promise.all([...sellers].map(sellerIds));
+  await notify([...new Set(userIds.flat())], { audience: 'seller', text: notice, link: `/admin/sales?search=${order.orderNumber}` });
+  for (const sellerId of sellers) {
+    const mine = order.items.filter(({ product }) => product.sellerId === sellerId);
+    await recordActivity(sellerId, type, `${activity} ${mine.map(({ quantity, product }) => `${quantity} × ${product.name}`).join(', ')}`);
+  }
+};
+
 const isLive = (item) => item.status !== 'CANCELLED';
 const sumItems = (items) => items.reduce((sum, item) => sum + item.price * item.quantity, 0);
 
 // El pedido va tan avanzado como su parte más atrasada, sin contar lo cancelado
-const overallStatus = (items) =>
+export const overallStatus = (items) =>
   FLOW.find((status) => items.some((item) => item.status === status)) ?? 'CANCELLED';
 
 // Único punto que cambia estados: `select` elige los productos afectados o lanza un error
@@ -52,19 +78,31 @@ const changeItems = (orderId, status, select) =>
   });
 
 // El cliente cancela mientras ningún vendedor haya empezado
-export const cancelOwnOrder = (orderId, userId) =>
-  changeItems(orderId, 'CANCELLED', (order) => {
+export const cancelOwnOrder = async (orderId, userId) => {
+  const order = await changeItems(orderId, 'CANCELLED', (order) => {
     const live = order.items.filter(isLive);
     if (order.userId !== userId || live.length === 0 || live.some((item) => item.status !== 'PENDING')) {
       throw httpError(404, 'Orden no encontrada o no se puede cancelar');
     }
     return live;
   });
+  await notifySellers(orderId, 'CANCELLED');
+  return order;
+};
+
+const STATUS_TEXT = {
+  PENDING: 'pendiente',
+  PROCESSING: 'en preparación',
+  SHIPPED: 'enviado',
+  OUT_FOR_DELIVERY: 'en reparto',
+  DELIVERED: 'entregado',
+  CANCELLED: 'cancelado por quien lo vende',
+};
 
 // Quien vende cambia el estado de sus productos, nunca el de los demás
 export const setSaleStatus = async (orderId, user, status) => {
-  const isMine = ({ product }) => product.sellerId === user.id || (user.role === 'SUPERADMIN' && !product.sellerId);
-  await changeItems(orderId, status, (order) => {
+  const isMine = ({ product }) => isSoldBy(user, product);
+  const { userId } = await changeItems(orderId, status, (order) => {
     const mine = order.items.filter(isMine);
     if (mine.length === 0) throw httpError(403, 'Solo quien vende el producto puede cambiar su envío');
     // Al cancelar se devolvió el stock, así que ya no se puede reactivar
@@ -73,6 +111,14 @@ export const setSaleStatus = async (orderId, user, status) => {
     return live;
   });
   const order = await prisma.order.findUnique({ where: { id: orderId }, select: saleSelect(user) });
+  const [{ product }, ...others] = order.items;
+  const what = `${product.name}${others.length > 0 ? ` y ${others.length} más` : ''}: ${STATUS_TEXT[status]}`;
+  await recordActivity(user.id, 'SHIPPING', `Cambió el envío de ${what}`);
+  await notify([userId], {
+    audience: 'customer',
+    text: what,
+    link: `/orders/${orderId}`,
+  });
   return toSale(order);
 };
 

@@ -4,14 +4,14 @@ import { formatPrice } from '../../utils/pricing';
 const HEIGHT = 240;
 const PAD = { top: 12, right: 12, bottom: 28, left: 52 };
 
-const compact = new Intl.NumberFormat('es-CO', { notation: 'compact', maximumFractionDigits: 1 });
+export const compact = new Intl.NumberFormat('es-CO', { notation: 'compact', maximumFractionDigits: 1 });
 
 // `date` es AAAA-MM-DD: leerlo en UTC evita que se muestre el día anterior
 const formatDay = (date, options = { day: 'numeric', month: 'short' }) =>
   new Date(date).toLocaleDateString('es-CO', { ...options, timeZone: 'UTC' });
 
 // Escala con marcas redondas: 1, 2 o 5 × 10ⁿ
-const getTicks = (max) => {
+export const getTicks = (max) => {
   if (max <= 0) return [0];
   const rough = max / 4;
   const power = 10 ** Math.floor(Math.log10(rough));

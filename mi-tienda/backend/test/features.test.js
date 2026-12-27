@@ -224,7 +224,7 @@ test('usuarios: buscar, editar y borrar, con sus protecciones', async () => {
 
 test('no se puede quitar el rol al último administrador', async () => {
   const root = await prisma.user.findFirst({ where: { email: 'root@test.local' } });
-  await prisma.user.update({ where: { id: root.id }, data: { role: 'SUPERADMIN' } });
+  await prisma.user.update({ where: { id: root.id }, data: { role: 'SUPERADMIN', activeRole: null } });
   const { data } = await api('POST', '/auth/login', { body: { identifier: 'root@test.local', password: PASSWORD } });
   await prisma.user.updateMany({ where: { role: 'ADMINISTRADOR' }, data: { role: 'CLIENTE' } });
   assert.equal((await api('PATCH', `/users/${root.id}/role`, { token: data.tokens.accessToken, body: { role: 'CLIENTE' } })).status, 400);

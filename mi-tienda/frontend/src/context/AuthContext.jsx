@@ -23,7 +23,7 @@ export const AuthProvider = ({ children }) => {
   };
 
   const startSession = ({ user: nextUser, tokens }) => {
-    saveTokens(tokens);
+    if (tokens) saveTokens(tokens); // cambiar de rol conserva los actuales
     storeUser(nextUser);
   };
 
@@ -47,7 +47,7 @@ export const AuthProvider = ({ children }) => {
     return () => window.removeEventListener('session-expired', onExpired);
   }, []);
 
-  // Ejecuta una petición que devuelve usuario y tokens, y abre la sesión con ellos
+  // Ejecuta una petición que devuelve el usuario, y los tokens si son nuevos, y actualiza la sesión
   const authenticate = async (request, fallback) => {
     try {
       const { data } = await request;

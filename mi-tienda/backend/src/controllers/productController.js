@@ -1,9 +1,22 @@
 import prisma from '../config/db.js';
-import { getSoldTotals, ownedBy } from '../services/orderService.js';
+import { ownedBy } from '../services/orderService.js';
+import { recordActivity } from '../services/activityService.js';
+import { listProductsWithSales } from '../services/sellerService.js';
 import { logger } from '../utils/logger.js';
 import fs from 'fs';
 import path from 'path';
 import { contains, formatProduct, getPagination, paginationMeta } from '../utils/query.js';
+
+const formatCop = (value) => `$${value.toLocaleString('es-CO')}`;
+
+// «Editó Gorra: precio de $50.000 a $45.000, stock de 3 a 10»
+const describeEdit = (before, after) => {
+  const changes = [
+    before.price !== after.price && `precio de ${formatCop(before.price)} a ${formatCop(after.price)}`,
+    before.stock !== after.stock && `stock de ${before.stock} a ${after.stock}`,
+  ].filter(Boolean);
+  return `Editó ${after.name}${changes.length > 0 ? `: ${changes.join(', ')}` : ''}`;
+};
 
 // Obtener todos los productos (con filtros y paginación)
 export const getProducts = async (req, res, next) => {
@@ -86,27 +99,8 @@ export const getProducts = async (req, res, next) => {
 // Productos de quien consulta, con unidades vendidas e ingresos
 export const getMyProducts = async (req, res, next) => {
   try {
-    const pagination = getPagination(req.query, 12);
     const where = { AND: [ownedBy(req.user), ...(req.query.search ? [{ name: contains(req.query.search) }] : [])] };
-    const [products, total] = await Promise.all([
-      prisma.product.findMany({
-        where,
-        skip: pagination.skip,
-        take: pagination.limit,
-        orderBy: { createdAt: 'desc' },
-        include: { category: { select: { id: true, name: true, slug: true } } },
-      }),
-      prisma.product.count({ where }),
-    ]);
-    const soldTotals = await getSoldTotals(products.map((product) => product.id));
-
-    res.status(200).json({
-      success: true,
-      data: {
-        products: products.map((product) => ({ ...formatProduct(product), ...soldTotals(product.id) })),
-        pagination: paginationMeta(pagination, total),
-      },
-    });
+    res.status(200).json({ success: true, data: await listProductsWithSales(where, req.query) });
   } catch (error) {
     next(error);
   }
@@ -269,6 +263,7 @@ export const createProduct = async (req, res, next) => {
       },
     });
 
+    await recordActivity(req.user.id, 'PUBLISHED', `Publicó ${product.name} a ${formatCop(product.price)}`);
     logger.info(`Producto creado: ${product.name} por ${req.user.id}`);
 
     res.status(201).json({
@@ -337,6 +332,7 @@ export const updateProduct = async (req, res, next) => {
       },
     });
 
+    await recordActivity(req.user.id, 'EDITED', describeEdit(existingProduct, product));
     logger.info(`Producto actualizado: ${product.name} por ${req.user.id}`);
 
     res.status(200).json({
@@ -377,6 +373,7 @@ export const deleteProduct = async (req, res, next) => {
       }
     }
 
+    await recordActivity(req.user.id, 'DELETED', `Eliminó ${product.name}`);
     logger.info(`Producto eliminado: ${product.name} por ${req.user.id}`);
 
     res.status(200).json({

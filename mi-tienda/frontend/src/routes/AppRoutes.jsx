@@ -11,6 +11,7 @@ import Checkout from '../pages/Checkout/Checkout';
 import Order from '../pages/Order/Order';
 import Login from '../pages/Login/Login';
 import Register from '../pages/Register/Register';
+import Messages from '../pages/Messages/Messages';
 import Profile from '../pages/Profile/Profile';
 import NotFound from '../pages/NotFound/NotFound';
 
@@ -19,6 +20,7 @@ const AdminLayout = lazy(() => import('../components/layout/AdminLayout'));
 const AdminDashboard = lazy(() => import('../pages/Admin/AdminDashboard'));
 const AdminProducts = lazy(() => import('../pages/Admin/AdminProducts'));
 const AdminOrders = lazy(() => import('../pages/Admin/AdminOrders'));
+const AdminSellers = lazy(() => import('../pages/Admin/AdminSellers'));
 const AdminUsers = lazy(() => import('../pages/Admin/AdminUsers'));
 
 const privatePage = (page) => <PrivateRoute>{page}</PrivateRoute>;
@@ -33,6 +35,7 @@ const AppRoutes = () => (
       <Route path="cart" element={<Cart />} />
       <Route path="checkout" element={privatePage(<Checkout />)} />
       <Route path="orders/:id" element={privatePage(<Order />)} />
+      <Route path="messages" element={privatePage(<Messages key="mine" />)} />
       <Route path="profile" element={privatePage(<Profile />)} />
       <Route path="*" element={<NotFound />} />
     </Route>
@@ -49,7 +52,9 @@ const AppRoutes = () => (
       <Route index element={<AdminOnly><AdminDashboard /></AdminOnly>} />
       <Route path="orders" element={<AdminOnly><AdminOrders key="all" /></AdminOnly>} />
       <Route path="sales" element={<AdminOrders key="sales" mine />} />
+      <Route path="messages" element={<Messages key="staff" staff />} />
       <Route path="products" element={<AdminProducts />} />
+      <Route path="sellers" element={<AdminOnly><AdminSellers /></AdminOnly>} />
       <Route path="users" element={<AdminOnly><AdminUsers /></AdminOnly>} />
       <Route path="*" element={<NotFound />} />
     </Route>

@@ -86,7 +86,27 @@ Cada producto del pedido tiene su `status`. El del pedido es el de la parte más
 
 El servidor fija precios, IVA (19 %) y envío ($15.000, gratis si el subtotal supera $200.000): lo que mande el navegador no cuenta. Cancelar devuelve el stock una sola vez y no se puede deshacer.
 
+## Chat
+
+`side` indica la bandeja: `customer` (por defecto, lo que pregunto) o `staff` (lo que me preguntan; `403` para clientes).
+
+| Ruta | Acceso | Descripción |
+|---|---|---|
+| `GET /api/chats` | sesión | Conversaciones con mensajes, las más recientes primero. `side` |
+| `POST /api/chats` | sesión | `productId`, para hablar con quien lo vende, o `support: true`, con la administración. Devuelve la que ya exista |
+| `GET /api/chats/:id` | sesión | Últimos 200 mensajes; la marca como leída. `side`. `404` si no participa |
+| `POST /api/chats/:id/messages` | sesión | `body`, hasta 1000 caracteres. `side` |
+
+## Notificaciones
+
+| Ruta | Acceso | Descripción |
+|---|---|---|
+| `GET /api/notifications` | sesión | Las 20 últimas y cuántas hay sin leer, según el rol activo |
+| `PATCH /api/notifications/read` | sesión | Marca todas como leídas |
+
 ## Usuarios
+
+Para un administrador, los superadministradores no existen: no salen en la lista y sus rutas responden `404`.
 
 | Ruta | Acceso | Descripción |
 |---|---|---|
@@ -101,6 +121,10 @@ El servidor fija precios, IVA (19 %) y envío ($15.000, gratis si el subtotal su
 | Ruta | Acceso | Descripción |
 |---|---|---|
 | `GET /api/stats` | admin | `days` = 7, 30 o 90. Los pedidos cancelados no cuentan |
+| `GET /api/stats/sellers` | admin | Por vendedor: `products`, `unitsSold`, `revenue`, `monthly` (6 meses), `topProducts` (5) y `byStatus` (envíos por estado). Sin IVA ni envío; lo cancelado solo cuenta en `byStatus`. `store` agrupa los productos de la tienda |
+| `GET /api/stats/sellers/:id` | admin | `periods` (hoy, 7 y 30 días, con las ventas del periodo anterior) y `series` por `day` (30), `week` (12, desde el lunes) y `month` (12). `id` puede ser `store` |
+| `GET /api/stats/sellers/:id/products` | admin | Lo que publicó, con lo vendido de cada producto. `days` = 1, 7 o 30 limita a lo reciente |
+| `GET /api/stats/sellers/:id/activity` | admin | Novedades: publicaciones, ediciones, ventas, envíos y respuestas, sin el contenido de los chats |
 | `POST /api/upload/image` | vendedor | Campo `image` |
 | `POST /api/upload/images` | vendedor | Campo `images`, hasta 5 |
 

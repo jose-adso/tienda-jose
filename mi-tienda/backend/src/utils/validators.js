@@ -45,6 +45,22 @@ export const addressValidations = [
     .withMessage('isDefault debe ser verdadero o falso'),
 ];
 
+export const openChatValidations = [
+  body('productId')
+    .if((value, { req }) => req.body?.support !== true)
+    .isString()
+    .notEmpty()
+    .withMessage('Indica el producto o support: true'),
+];
+
+export const messageValidations = [
+  body('body')
+    .isString()
+    .trim()
+    .isLength({ min: 1, max: 1000 })
+    .withMessage('Escribe un mensaje de hasta 1000 caracteres'),
+];
+
 // Validaciones para registro
 export const registerValidations = [
   body('email')

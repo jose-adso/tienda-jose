@@ -2,7 +2,7 @@ import crypto from 'crypto';
 import prisma from '../config/db.js';
 import { logger } from '../utils/logger.js';
 import {
-  ORDER_STATUSES, TAX_RATE, cancelOwnOrder, getSales, httpError, setSaleStatus,
+  ORDER_STATUSES, TAX_RATE, cancelOwnOrder, getSales, httpError, notifySellers, setSaleStatus,
 } from '../services/orderService.js';
 import { contains, formatOrder, getPagination, paginationMeta } from '../utils/query.js';
 
@@ -147,6 +147,8 @@ export const createOrder = async (req, res, next) => {
       });
     });
 
+    await notifySellers(order.id, 'SALE').catch((error) => logger.error('Aviso de venta:', error));
+
     logger.info(`Orden creada: ${order.orderNumber} por usuario ${req.user.id}`);
 
     res.status(201).json({
@@ -209,7 +211,7 @@ export const getAllOrders = async (req, res, next) => {
           },
           items: {
             include: {
-              product: { select: { id: true, name: true, slug: true, images: true, seller: { select: { name: true } } } },
+              product: { select: { id: true, name: true, slug: true, images: true, seller: { select: { name: true, role: true } } } },
             },
           },
         },
@@ -221,6 +223,11 @@ export const getAllOrders = async (req, res, next) => {
       by: ['status'],
       _count: true,
     });
+
+    // El SUPERADMIN no se muestra: lo que vende aparece como de la tienda
+    for (const { product } of orders.flatMap((order) => order.items)) {
+      product.seller = product.seller && product.seller.role !== 'SUPERADMIN' ? { name: product.seller.name } : null;
+    }
 
     res.status(200).json({
       success: true,

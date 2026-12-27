@@ -12,6 +12,8 @@ import { errorHandler, notFoundHandler } from './middleware/errorMiddleware.js';
 import addressRoutes from './routes/addressRoutes.js';
 import authRoutes from './routes/authRoutes.js';
 import productRoutes from './routes/productRoutes.js';
+import chatRoutes from './routes/chatRoutes.js';
+import notificationRoutes from './routes/notificationRoutes.js';
 import categoryRoutes from './routes/categoryRoutes.js';
 import orderRoutes from './routes/orderRoutes.js';
 import userRoutes from './routes/userRoutes.js';
@@ -83,7 +85,8 @@ if (process.env.NODE_ENV !== 'test') {
 const isDevelopment = process.env.NODE_ENV === 'development' || process.env.NODE_ENV === 'local' || process.env.NODE_ENV === undefined;
 const limiter = rateLimit({
   windowMs: 15 * 60 * 1000, // 15 minutos
-  max: isDevelopment ? 5000 : 600, // límite por IP
+  // Por IP. Un chat abierto consulta cada 5 s (180 en 15 min), y varias personas pueden compartir IP
+  max: isDevelopment ? 5000 : 3000,
   message: {
     success: false,
     message: 'Demasiadas solicitudes desde esta IP, por favor intente más tarde.',
@@ -116,6 +119,8 @@ app.use('/api/users', userRoutes);
 app.use('/api/upload', uploadRoutes);
 app.use('/api/stats', statsRoutes);
 app.use('/api/addresses', addressRoutes);
+app.use('/api/chats', chatRoutes);
+app.use('/api/notifications', notificationRoutes);
 
 // Health check endpoint
 app.get('/api/health', (req, res) => {
@@ -141,6 +146,8 @@ app.get('/api', (req, res) => {
       stats: '/api/stats',
       addresses: '/api/addresses',
       upload: '/api/upload',
+      chats: '/api/chats',
+      notifications: '/api/notifications',
     },
   });
 });

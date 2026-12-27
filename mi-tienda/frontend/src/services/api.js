@@ -119,6 +119,20 @@ export const orderService = {
   updateStatus: (id, status) => api.patch(`/orders/${id}/status`, { status }),
 };
 
+// Chat Service. `side`: customer (lo que pregunto) o staff (lo que me preguntan)
+export const chatService = {
+  getAll: (side) => api.get('/chats', { params: { side } }),
+  open: (data) => api.post('/chats', data),
+  get: (id, side) => api.get(`/chats/${id}`, { params: { side } }),
+  send: (id, side, body) => api.post(`/chats/${id}/messages`, { body }, { params: { side } }),
+};
+
+// Notification Service
+export const notificationService = {
+  getAll: () => api.get('/notifications'),
+  markRead: () => api.patch('/notifications/read'),
+};
+
 // User Service (Admin)
 export const userService = {
   getAll: (params, config = {}) => api.get('/users', { params, ...config }),
@@ -131,6 +145,10 @@ export const userService = {
 // Stats Service (Admin)
 export const statsService = {
   get: (days, config = {}) => api.get('/stats', { params: { days }, ...config }),
+  getSellers: () => api.get('/stats/sellers'),
+  getSeller: (id) => api.get(`/stats/sellers/${id}`),
+  getSellerActivity: (id, params, config = {}) => api.get(`/stats/sellers/${id}/activity`, { params, ...config }),
+  getSellerProducts: (id, params, config = {}) => api.get(`/stats/sellers/${id}/products`, { params, ...config }),
 };
 
 export default api;

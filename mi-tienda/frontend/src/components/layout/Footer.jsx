@@ -17,6 +17,7 @@ const columns = [
     links: [
       { to: '/profile', label: 'Mi perfil' },
       { to: '/profile?tab=orders', label: 'Mis pedidos' },
+      { to: '/messages', label: 'Mensajes' },
       { to: '/profile?tab=wishlist', label: 'Favoritos' },
       { to: '/cart', label: 'Carrito' },
     ],

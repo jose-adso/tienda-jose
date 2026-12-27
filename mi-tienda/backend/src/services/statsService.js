@@ -11,10 +11,10 @@ const dayFormat = new Intl.DateTimeFormat('en-CA', {
   month: '2-digit',
   day: '2-digit',
 });
-const toDay = (date) => dayFormat.format(date);
+export const toDay = (date) => dayFormat.format(date);
 
 // `count` días consecutivos que terminan `offset` días antes de hoy, del más antiguo al más reciente
-const listDays = (now, count, offset = 0) => {
+export const listDays = (now, count, offset = 0) => {
   const today = Date.parse(toDay(now)); // medianoche UTC del día local: sumar días no sufre cambios de horario
   return Array.from({ length: count }, (_, i) =>
     new Date(today - (offset + count - 1 - i) * DAY).toISOString().slice(0, 10));

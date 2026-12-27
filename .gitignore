@@ -12,11 +12,10 @@ build/
 .vite/
 
 # Environment variables
+# Usuarios, contraseñas y claves: solo se versiona la plantilla vacía
 .env
-.env.local
-.env.development.local
-.env.test.local
-.env.production.local
+.env.*
+!.env.example
 
 # Logs
 logs/
@@ -72,7 +71,6 @@ ssl/
 
 *.db
 *.db-journal
-.env
 
 # Credenciales locales
 README.local.md

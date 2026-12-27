@@ -12,10 +12,10 @@ import { formatPrice } from '../../utils/pricing';
 
 // Con `mine`, las ventas de quien consulta, que puede cambiar su envío. Sin él, todos los pedidos, solo para consultar
 const AdminOrders = ({ mine = false }) => {
-  // El estado va en la URL para poder enlazarlo desde el resumen
+  // Los filtros van en la URL para poder enlazarlos desde el resumen y los avisos
   const [searchParams, setSearchParams] = useSearchParams();
   const status = ORDER_STATUS[searchParams.get('status')] ? searchParams.get('status') : '';
-  const [search, setSearch] = useState('');
+  const search = searchParams.get('search') ?? '';
   const [page, setPage] = useState(1);
   const [data, setData] = useState(null);
   const [error, setError] = useState(false);
@@ -36,6 +36,15 @@ const AdminOrders = ({ mine = false }) => {
     load(controller.signal);
     return () => controller.abort();
   }, [page, status, search]);
+
+  useEffect(() => setPage(1), [status, search]);
+
+  const setFilter = (key, value) => {
+    const next = new URLSearchParams(searchParams);
+    if (value) next.set(key, value);
+    else next.delete(key);
+    setSearchParams(next);
+  };
 
   const handleStatusChange = async (order, nextStatus) => {
     if (nextStatus === 'CANCELLED' && !window.confirm('¿Cancelar tus productos de este pedido? El stock se devolverá y no se podrá reactivar.')) return;
@@ -59,10 +68,8 @@ const AdminOrders = ({ mine = false }) => {
       <PageHeader title={mine ? 'Mis ventas' : 'Pedidos'}>
         <SearchBox
           label={mine ? 'Producto, cliente o número' : 'Cliente, email o número'}
-          onSearch={(value) => {
-            setSearch(value);
-            setPage(1);
-          }}
+          current={search}
+          onSearch={(value) => setFilter('search', value)}
         />
       </PageHeader>
 
@@ -79,10 +86,7 @@ const AdminOrders = ({ mine = false }) => {
             size="sm"
             variant={status === key ? 'primary' : 'outline'}
             aria-pressed={status === key}
-            onClick={() => {
-              setSearchParams(key ? { status: key } : {});
-              setPage(1);
-            }}
+            onClick={() => setFilter('status', key)}
           >
             {label} <span className="tabular-nums font-normal">{count}</span>
           </Button>

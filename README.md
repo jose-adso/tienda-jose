@@ -27,7 +27,7 @@ npm run dev
 
 El superadministrador se crea al arrancar, con `ADMIN_EMAIL` y `ADMIN_PASSWORD`. Puedes anotar esos datos en `README.local.md`, que Git ignora; nunca en este archivo. Las demás cuentas se crean desde la web, con rol USUARIO.
 
-Para ver el panel con ventas ficticias, en `mi-tienda/backend`: `npm run db:demo`. Se borran con `npm run db:demo -- --clean`.
+Para ver la tienda con 10 vendedores ficticios, sus productos, ventas y chats, en `mi-tienda/backend`: `npm run db:demo`. Cada ejecución los crea de nuevo; se borran con `npm run db:demo -- --clean`. Para entrar con sus cuentas, define `DEMO_PASSWORD` en `.env` antes de crearlos.
 
 ## Activar el acceso con Google
 

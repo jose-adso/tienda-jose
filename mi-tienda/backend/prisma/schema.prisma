@@ -15,11 +15,15 @@ model User {
   googleId      String?         @unique // solo en cuentas creadas con Google
   name          String
   role          String          @default("USUARIO")
+  activeRole String? // solo SUPERADMIN: rol con el que está usando la tienda
   avatar        String?
   companies     CompanyMember[]
   orders        Order[]
   products      Product[]
   addresses     Address[]
+  conversations Conversation[]
+  notifications Notification[]
+  activities    Activity[]
   refreshTokens RefreshToken[]
   createdAt     DateTime        @default(now())
   updatedAt     DateTime        @updatedAt
@@ -39,6 +43,60 @@ model Address {
   updatedAt  DateTime @updatedAt
 
   @@index([userId])
+}
+
+// Chat de un cliente con quien vende un producto o, sin producto, con la administración
+model Conversation {
+  id             String    @id @default(cuid())
+  key            String    @unique // cliente:producto
+  customerId     String
+  customer       User      @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  productId      String?
+  product        Product?  @relation(fields: [productId], references: [id], onDelete: Cascade)
+  messages       Message[]
+  customerReadAt DateTime?
+  staffReadAt    DateTime?
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+
+  @@index([customerId])
+  @@index([productId])
+}
+
+model Message {
+  id             String       @id @default(cuid())
+  conversationId String
+  conversation   Conversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  fromCustomer   Boolean
+  body           String
+  createdAt      DateTime     @default(now())
+
+  @@index([conversationId, createdAt])
+}
+
+model Notification {
+  id        String    @id @default(cuid())
+  userId    String
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  audience  String // customer, seller o admin
+  text      String
+  link      String
+  readAt    DateTime?
+  createdAt DateTime  @default(now())
+
+  @@index([userId, createdAt])
+}
+
+// Novedades de un vendedor: lo que publica, vende, envía o responde
+model Activity {
+  id        String   @id @default(cuid())
+  userId    String? // vacío = de la tienda
+  user      User?    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  type      String
+  text      String
+  createdAt DateTime @default(now())
+
+  @@index([userId, createdAt])
 }
 
 model Company {
@@ -136,6 +194,7 @@ model Product {
   sellerId     String? // quien lo subió; vacío = producto de la tienda
   seller       User?       @relation(fields: [sellerId], references: [id], onDelete: SetNull)
   orderItems   OrderItem[]
+  conversations Conversation[]
   createdAt    DateTime    @default(now())
   updatedAt    DateTime    @updatedAt
 

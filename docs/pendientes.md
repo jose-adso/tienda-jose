@@ -27,7 +27,11 @@
 
 - Si un vendedor cambia de rol, nadie puede avanzar sus envíos hasta que lo recupere. Si se borra su cuenta, sus productos pasan a la tienda y los atiende el SUPERADMIN.
 - Al cancelar una parte ya pagada por transferencia, la devolución se hace a mano.
-- El cliente ve el avance en su pedido, pero no recibe avisos.
+- Los avisos solo llegan con la tienda abierta: no hay correo ni notificaciones del sistema.
+- El navegador no permite sonidos hasta el primer clic en la página.
+- El chat es solo texto, muestra los 200 últimos mensajes y lo inicia siempre el cliente.
+- Las novedades de un vendedor empiezan cuando se instaló esta versión: lo anterior no se guardaba.
+- Los avisos, mensajes y novedades no se borran con el tiempo.
 - Borrar un usuario borra sus pedidos y altera las ventas históricas. Solo es posible por API, no desde el panel.
 - Los tokens se guardan en `localStorage`: un fallo de XSS podría leerlos.
 - Una cuenta con contraseña no puede enlazarse después con Google, y una de Google no puede ponerse contraseña.

@@ -1,5 +1,5 @@
-import { useState } from 'react';
-import { FiSearch } from 'react-icons/fi';
+import { useEffect, useState } from 'react';
+import { FiArrowDown, FiArrowUp, FiSearch } from 'react-icons/fi';
 import Button from '../ui/Button';
 
 export const PageHeader = ({ title, children }) => (
@@ -9,8 +9,35 @@ export const PageHeader = ({ title, children }) => (
   </div>
 );
 
-export const SearchBox = ({ label, onSearch }) => {
-  const [value, setValue] = useState('');
+export const Panel = ({ title, action, className = '', children }) => (
+  <section className={`card p-5 ${className}`}>
+    <div className="flex items-center justify-between gap-4 mb-4">
+      <h2 className="font-semibold">{title}</h2>
+      {action}
+    </div>
+    {children}
+  </section>
+);
+
+export const Delta = ({ current, previous, days }) => {
+  if (!previous) return <p className="text-sm muted">{days === 1 ? 'Ayer no hubo ventas' : `Sin datos de los ${days} días anteriores`}</p>;
+  const change = Math.round((current / previous - 1) * 100);
+  const Icon = change < 0 ? FiArrowDown : FiArrowUp;
+
+  return (
+    <p className="text-sm muted">
+      <span className={`font-semibold ${change < 0 ? 'text-red-600 dark:text-red-400' : 'text-green-700 dark:text-green-400'}`}>
+        {change !== 0 && <Icon size={14} className="inline mr-1 -mt-0.5" aria-hidden />}
+        {change > 0 && '+'}{change}%
+      </span>{' '}
+      {days === 1 ? 'vs. ayer' : `vs. ${days} días anteriores`}
+    </p>
+  );
+};
+
+export const SearchBox = ({ label, onSearch, current = '' }) => {
+  const [value, setValue] = useState(current);
+  useEffect(() => setValue(current), [current]);
 
   return (
     <form

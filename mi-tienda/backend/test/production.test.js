@@ -4,16 +4,16 @@ import { PASSWORD, startServer } from '../testing/server.js';
 
 let ctx;
 before(async () => {
-  ctx = await startServer({ NODE_ENV: 'production', ENABLE_ROLE_SWITCH: '' });
+  ctx = await startServer({ NODE_ENV: 'production' });
 });
 after(() => ctx?.stop());
 
 const login = (password) => ctx.api('POST', '/auth/login', { body: { identifier: 'root@test.local', password } });
 
-test('producción: ni el superadministrador cambia de rol sin ENABLE_ROLE_SWITCH', async () => {
+test('producción: el superadministrador también puede cambiar de rol', async () => {
   const { data } = await login(PASSWORD);
-  assert.equal(data.user.canSwitchRole, false);
-  assert.equal((await ctx.api('POST', '/auth/switch-role', { token: data.tokens.accessToken, body: { role: 'CLIENTE' } })).status, 403);
+  assert.equal(data.user.canSwitchRole, true);
+  assert.equal((await ctx.api('POST', '/auth/switch-role', { token: data.tokens.accessToken, body: { role: 'CLIENTE' } })).status, 200);
 });
 
 test('producción: los errores internos no revelan detalles', async () => {

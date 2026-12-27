@@ -124,6 +124,76 @@ test('unidades e ingresos por producto, contadores y búsqueda, sin lo cancelado
   assert.equal((await sales(luis, 'search=camisa')).pagination.total, 0);
 });
 
+test('informe por vendedor: lo publicado y vendido de cada uno, sin revelar al superadministrador', async () => {
+  const own = await publish(root, 'gorra-secreta', 20000);
+  await buy(own);
+  for (const viewer of [admin, root]) {
+    const get = (url) => ctx.api('GET', `/stats/sellers${url}`, { token: viewer.accessToken });
+    const { data } = await get('');
+    const full = (id) => data.sellers.find((seller) => seller.id === id);
+    const of = (id) => {
+      const { name, products, unitsSold, revenue } = full(id);
+      return { id, name, products, unitsSold, revenue };
+    };
+    assert.deepEqual(of(luis.id), { id: luis.id, name: luis.name, products: 1, unitsSold: 4, revenue: 120000 });
+    const { monthly, byStatus, topProducts } = full(luis.id);
+    assert.equal(monthly.length, 6);
+    assert.deepEqual([monthly[5].sales, monthly[5].units, monthly[0].sales], [120000, 4, 0]);
+    assert.deepEqual(byStatus, { PENDING: 1, DELIVERED: 1, CANCELLED: 1 });
+    assert.deepEqual(topProducts.map(({ slug, units, sales }) => [slug, units, sales]), [['taza', 4, 120000]]);
+    // Lo que no tiene vendedor y lo del superadministrador van juntos, como tienda
+    assert.deepEqual(of('store'), { id: 'store', name: 'Tienda', products: 2, unitsSold: 4, revenue: 2 * 60005 + 40000 });
+    assert.ok(!JSON.stringify(data).includes(root.id));
+
+    const mugs = (await get(`/${luis.id}/products`)).data;
+    assert.deepEqual(mugs.products.map(({ slug, unitsSold, revenue }) => [slug, unitsSold, revenue]), [['taza', 4, 120000]]);
+    assert.deepEqual((await get('/store/products')).data.products.map(({ slug }) => slug).sort(), ['gorra-secreta', 'nike-air']);
+    assert.equal((await get(`/${root.id}/products`)).status, 404);
+  }
+});
+
+test('detalle de un vendedor: periodos en hora de Colombia, publicaciones recientes y novedades', async () => {
+  const { getSellerDetail, getSellerProducts } = await import('../src/services/sellerService.js');
+  const seller = await ctx.newUser('VENDEDOR');
+  const product = await publish(seller, 'bufanda', 1000);
+  const at = async (date, quantity, status = 'DELIVERED') => ctx.prisma.order.create({
+    data: {
+      orderNumber: `T-${date}`, userId: buyer.id, total: 0, subtotal: 0, tax: 0, shipping: 0, shippingAddress: '{}', billingAddress: '{}', paymentMethod: 'x',
+      createdAt: new Date(date), items: { create: [{ productId: product.id, quantity, price: 1000, status }] },
+    },
+  });
+  const now = new Date('2026-03-03T02:00:00Z'); // en Colombia aún es lunes 2 de marzo
+  await at('2026-03-03T01:00:00Z', 1); // lunes 2
+  await at('2026-03-02T04:00:00Z', 2); // domingo 1: otra semana, mismo mes
+  await at('2026-02-20T15:00:00Z', 4);
+  await at('2026-01-20T15:00:00Z', 8); // fuera de los 30 días
+  await at('2026-03-02T15:00:00Z', 50, 'CANCELLED');
+  await ctx.prisma.product.update({ where: { id: product.id }, data: { createdAt: new Date('2026-02-25T15:00:00Z') } });
+
+  const { periods, series } = await getSellerDetail(seller.id, now);
+  assert.deepEqual(periods, [
+    { days: 1, sales: 1000, units: 1, previousSales: 2000, published: 0 },
+    { days: 7, sales: 3000, units: 3, previousSales: 4000, published: 1 },
+    { days: 30, sales: 7000, units: 7, previousSales: 8000, published: 1 },
+  ]);
+  assert.deepEqual([series.day.length, series.week.length, series.month.length], [30, 12, 12]);
+  assert.deepEqual(series.week.slice(-3).map(({ start, units }) => [start, units]), [['2026-02-16', 4], ['2026-02-23', 2], ['2026-03-02', 1]]);
+  assert.deepEqual(series.month.slice(-3).map(({ start, units }) => [start, units]), [['2026-01-01', 8], ['2026-02-01', 4], ['2026-03-01', 3]]);
+  assert.equal((await getSellerProducts(seller.id, { days: '1' }, now)).pagination.total, 0);
+  assert.equal((await getSellerProducts(seller.id, { days: '7' }, now)).pagination.total, 1);
+
+  await ctx.api('PUT', `/products/${product.id}`, { token: seller.accessToken, body: { price: 900, stock: 7 } });
+  const { id } = await buy(product, shirt);
+  await setStatus(seller, id, 'SHIPPED');
+  const { data } = await ctx.api('GET', `/stats/sellers/${seller.id}/activity`, { token: admin.accessToken });
+  assert.deepEqual(data.activities.map(({ type, text }) => [type, text]), [
+    ['SHIPPING', 'Cambió el envío de bufanda: enviado'],
+    ['SALE', 'Vendió 2 × bufanda'],
+    ['EDITED', 'Editó bufanda: precio de $1.000 a $900, stock de 10 a 7'],
+    ['PUBLISHED', 'Publicó bufanda a $1.000'],
+  ]);
+});
+
 test('borrar un producto no borra una imagen que usa otro vendedor', async () => {
   const image = '/uploads/prueba-compartida.png';
   mkdirSync('public/uploads', { recursive: true });

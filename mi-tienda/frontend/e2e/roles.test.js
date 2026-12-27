@@ -189,7 +189,7 @@ describe('recorridos por rol', { concurrency: 3 }, () => {
     await page.locator('svg[role=img]').waitFor();
 
     // Con clics, como se usa de verdad: cambiar de sección no debe recargar ni romper el panel
-    for (const name of ['Pedidos', 'Mis ventas', 'Productos', 'Usuarios', 'Resumen']) {
+    for (const name of ['Pedidos', 'Mis ventas', 'Productos', 'Vendedores', 'Usuarios', 'Resumen']) {
       await page.locator('nav[aria-label=Administración]').getByRole('link', { name }).click();
       await page.getByRole('heading', { level: 1, name }).waitFor();
     }
@@ -231,7 +231,8 @@ describe('recorridos por rol', { concurrency: 3 }, () => {
 
     await page.goto('/admin/users');
     await page.locator('tbody tr').first().waitFor();
-    assert.equal(await page.locator('tr', { hasText: 'root@e2e.local' }).locator('select').count(), 0);
+    assert.equal(await page.locator('tr', { hasText: 'root@e2e.local' }).count(), 0); // para un administrador no existe
+    assert.equal(await page.getByLabel('Rol activo').count(), 0);
     const select = page.locator('tr', { hasText: buyer.user.email }).locator('select');
     assert.equal(await select.locator('option[value=SUPERADMIN]').count(), 0);
     await select.selectOption('VENDEDOR');
@@ -260,10 +261,10 @@ describe('recorridos por rol', { concurrency: 3 }, () => {
     await page.waitForURL(/\/admin\/sales$/);
     await page.locator('tbody').getByText('Mochila propia').waitFor();
     assert.equal(await page.getByText('Gorra ajena').count(), 0);
-    assert.deepEqual(await page.locator('nav[aria-label=Administración] a').allTextContents(), ['Mis ventas', 'Productos']);
+    assert.deepEqual(await page.locator('nav[aria-label=Administración] a').allTextContents(), ['Mis ventas', 'Mensajes', 'Productos']);
     await page.locator('tbody select').selectOption('OUT_FOR_DELIVERY');
     await page.getByText('Envío: en reparto').waitFor();
-    for (const path of ['/admin', '/admin/orders', '/admin/users']) {
+    for (const path of ['/admin', '/admin/orders', '/admin/sellers', '/admin/users']) {
       await page.goto(path);
       await page.waitForURL(/\/admin\/sales$/);
     }
@@ -284,13 +285,29 @@ describe('recorridos por rol', { concurrency: 3 }, () => {
     await admin.goto('/admin/orders');
     await admin.locator('tr', { hasText: buyer.user.email }).locator('li', { hasText: 'Mochila propia' }).getByText('En reparto').waitFor();
     assert.equal(await admin.locator('tbody select').count(), 0);
+    await admin.goto('/admin/sellers');
+    await admin.getByLabel('Filtrar por vendedor').selectOption(seller.user.id);
+    await admin.locator('tbody tr', { hasText: 'Mochila propia' }).getByText('50.000').first().waitFor();
+    assert.equal(await admin.getByText('Gorra ajena').count(), 0);
+    assert.match(await admin.locator('main dl').first().innerText(), /Ventas\s+\$\s*50\.000[^]*Unidades vendidas\s+1\b[^]*Productos publicados\s+1\b/);
+    const chart = admin.getByRole('img', { name: /^Ventas por/ });
+    for (const name of ['Semanales', 'Mensuales', 'Diarias']) {
+      await admin.getByRole('button', { name }).click();
+      await chart.waitFor();
+    }
+    await chart.focus();
+    await admin.locator('[aria-live=polite]', { hasText: '1 unidad' }).waitFor();
+    await admin.getByText('Vendió 1 × Mochila propia').waitFor();
+    await admin.getByText('Cambió el envío de Mochila propia: en reparto').waitFor();
+    await admin.getByRole('group', { name: 'Publicado en' }).getByRole('button', { name: 'Hoy' }).click();
+    await admin.locator('tbody tr', { hasText: 'Mochila propia' }).last().waitFor();
     assert.deepEqual([...page.crashes, ...client.crashes, ...admin.crashes], []);
   });
 
   it('SUPERADMIN: asigna cualquier rol, y puede probar otro y volver', async (t) => {
     const target = await stack.createUser('USUARIO');
-    const { tokens, user } = await stack.api('POST', '/auth/login', { body: { identifier: 'root@e2e.local', password: PASSWORD } });
-    const page = await stack.openPage(t, { tokens, user });
+    // Otra cuenta y no la raíz: las demás pruebas la usan a la vez con todos sus permisos
+    const page = await stack.openPage(t, await stack.createUser('SUPERADMIN'));
     page.on('dialog', (dialog) => dialog.accept());
     await page.goto('/admin/users');
     const select = page.locator('tr', { hasText: target.user.email }).locator('select');
@@ -299,14 +316,82 @@ describe('recorridos por rol', { concurrency: 3 }, () => {
     await select.selectOption('ADMINISTRADOR');
     await page.getByText('ahora es administrador').waitFor();
 
-    await page.goto('/profile?tab=security');
-    await page.getByLabel('Rol activo').selectOption('CLIENTE');
-    await page.getByText('Ahora usas el rol Cliente').waitFor();
+    const sections = page.locator('nav[aria-label=Administración] a');
+    const role = page.getByLabel('Rol activo').locator('visible=true');
+    await role.selectOption('ADMINISTRADOR');
+    await page.waitForURL(/\/admin$/);
+    assert.equal(await sections.count(), 7);
+    await role.selectOption('VENDEDOR');
+    await page.waitForURL(/\/admin\/sales$/);
+    assert.equal(await sections.count(), 3);
+    await role.selectOption('CLIENTE');
+    await page.waitForURL((url) => url.pathname === '/');
     await page.goto('/admin');
     await page.getByRole('heading', { name: 'Acceso denegado' }).waitFor();
-    await page.goto('/profile?tab=security');
-    await page.getByLabel('Rol activo').selectOption('SUPERADMIN');
-    await page.getByText('Ahora usas el rol Super Administrador').waitFor();
+    await page.goto('/shop');
+    await role.selectOption('SUPERADMIN');
+    await page.waitForURL(/\/admin$/);
+    await page.getByRole('heading', { level: 1, name: 'Resumen' }).waitFor();
+
+    // También desde el móvil
+    await page.setViewportSize({ width: 375, height: 760 });
+    await role.selectOption('CLIENTE');
+    await page.waitForURL((url) => url.pathname === '/');
+    await page.getByRole('button', { name: 'Menú' }).click();
+    await role.selectOption('SUPERADMIN');
+    await page.waitForURL(/\/admin$/);
+    assert.deepEqual(page.crashes, []);
+  });
+
+  it('chat y campana: cliente y vendedor hablan de un producto, con un solo sonido por aviso', async (t) => {
+    const [seller, buyer] = [await stack.createUser('VENDEDOR'), await stack.createUser('USUARIO')];
+    const { categories } = await stack.api('GET', '/categories');
+    await stack.api('POST', '/products', {
+      token: seller.tokens.accessToken,
+      body: { name: 'Lámpara', slug: 'lampara', description: 'Producto de prueba', price: 50000, stock: 5, images: [], categoryId: categories[0].id },
+    });
+    const vendor = await stack.openPage(t, seller);
+    await vendor.addInitScript(() => {
+      window.dings = 0;
+      const { start } = OscillatorNode.prototype;
+      OscillatorNode.prototype.start = function count(...args) {
+        window.dings += 1;
+        return start.apply(this, args);
+      };
+    });
+    await vendor.goto('/admin/products');
+    await vendor.getByRole('heading', { level: 1, name: 'Productos' }).click(); // el navegador exige un clic antes de sonar
+    await vendor.getByRole('button', { name: 'Notificaciones, 0 sin leer' }).waitFor();
+
+    const client = await stack.openPage(t, buyer);
+    await client.goto('/product/lampara');
+    await client.getByRole('link', { name: 'Preguntar al vendedor' }).click();
+    const write = async (page, text) => {
+      await page.getByLabel('Mensaje', { exact: true }).fill(text);
+      await page.getByRole('button', { name: 'Enviar mensaje' }).click();
+      await page.getByRole('log').getByText(text).waitFor();
+    };
+    await write(client, '¿Trae bombillo?');
+    await write(client, '¿Y cable?');
+
+    await vendor.getByRole('button', { name: 'Notificaciones, 1 sin leer' }).waitFor({ timeout: 20000 });
+    await vendor.waitForResponse((res) => res.url().endsWith('/api/notifications'), { timeout: 20000 });
+    assert.equal(await vendor.evaluate(() => window.dings), 1); // no se repite en la siguiente consulta
+    await vendor.getByRole('button', { name: /^Notificaciones/ }).click();
+    await vendor.getByRole('link', { name: /Mensaje de Prueba USUARIO sobre Lámpara/ }).click();
+    await vendor.getByRole('log').getByText('¿Trae bombillo?').waitFor();
+    await write(vendor, 'Sí, los dos');
+    await client.getByRole('log').getByText('Sí, los dos').waitFor();
+
+    await client.goto('/messages');
+    await client.getByRole('link', { name: 'Escribir a la administración' }).click();
+    await write(client, 'Necesito ayuda');
+    const admin = await stack.openPage(t, await stack.createUser('ADMINISTRADOR'));
+    await admin.goto('/admin/messages');
+    await admin.locator('main li', { hasText: 'Necesito ayuda' }).getByRole('link').click();
+    await write(admin, 'Con gusto');
+    assert.equal(await admin.getByText('Lámpara').count(), 0); // el chat del vendedor es privado
+    assert.deepEqual([...vendor.crashes, ...client.crashes, ...admin.crashes], []);
   });
 
   for (const theme of ['light', 'dark']) {
@@ -331,11 +416,13 @@ describe('recorridos por rol', { concurrency: 3 }, () => {
         token: session.tokens.accessToken,
         body: { items: [{ productId: product.id, quantity: 1 }], shippingAddress: { name: 'Eva', ...ADDRESS }, paymentMethod: 'cash_on_delivery' },
       });
+      const { chat } = await stack.api('POST', '/chats', { token: session.tokens.accessToken, body: { productId: product.id } });
+      await stack.api('POST', `/chats/${chat.id}/messages`, { token: session.tokens.accessToken, body: { body: 'Hola' } });
       await addToCart(page, 'nike-air-max-90');
       const routes = [
         [visitor, ['/', '/shop', '/product/nike-air-max-90', '/cart', '/login', '/register']],
-        [page, ['/checkout', `/orders/${orders[0].id}`, '/profile', '/profile?tab=addresses', '/profile?tab=orders', '/profile?tab=security', '/admin', '/admin/orders', '/admin/sales', '/admin/products', '/admin/users']],
-        [vendor, ['/admin/sales', '/admin/products']],
+        [page, ['/checkout', `/orders/${orders[0].id}`, '/profile', '/profile?tab=addresses', '/profile?tab=orders', '/profile?tab=security', `/messages?chat=${chat.id}`, '/admin', '/admin/orders', '/admin/sales', '/admin/products', '/admin/sellers', `/admin/sellers?seller=${seller.user.id}`, '/admin/users']],
+        [vendor, ['/admin/messages', `/admin/messages?chat=${chat.id}`, '/admin/sales', '/admin/products']],
       ];
       const problems = [];
       for (const [tab, paths] of routes) {

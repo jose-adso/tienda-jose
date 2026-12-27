@@ -15,5 +15,8 @@ export const PAYMENT_METHODS = {
   bank_transfer: 'Transferencia bancaria',
 };
 
+export const formatDateTime = (date) =>
+  new Date(date).toLocaleString('es-CO', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' });
+
 export const formatDate = (date) =>
   new Date(date).toLocaleDateString('es-CO', { day: 'numeric', month: 'long', year: 'numeric' });

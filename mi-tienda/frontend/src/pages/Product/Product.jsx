@@ -1,6 +1,7 @@
 import { useState, useEffect, useRef } from 'react';
 import { useParams, useNavigate, Link } from 'react-router-dom';
-import { FiShoppingBag, FiHeart, FiShare2, FiChevronLeft, FiChevronRight } from 'react-icons/fi';
+import { FiShoppingBag, FiHeart, FiMessageCircle, FiShare2, FiChevronLeft, FiChevronRight } from 'react-icons/fi';
+import { useAuth } from '../../context/AuthContext';
 import { useCart } from '../../context/CartContext';
 import { useFavorites } from '../../context/FavoritesContext';
 import { productService } from '../../services/api';
@@ -10,6 +11,7 @@ import QuantityStepper from '../../components/ui/QuantityStepper';
 import { ProductDetailSkeleton } from '../../components/ui/SkeletonLoader';
 import { getImageUrl } from '../../utils/imageUrl';
 import { formatPrice, getDiscount } from '../../utils/pricing';
+import { isSellerRole } from '../../utils/roles';
 import toast from 'react-hot-toast';
 
 const buildGalleryImages = (images = []) => {
@@ -43,6 +45,7 @@ const Product = () => {
   const { slug } = useParams();
   const navigate = useNavigate();
   const { addItem } = useCart();
+  const { user } = useAuth();
   const { isFavorite, toggleFavorite } = useFavorites();
   const touchStartX = useRef(null);
 
@@ -162,6 +165,8 @@ const Product = () => {
   }
 
   const discount = getDiscount(product);
+  // Nadie se pregunta a sí mismo. Los productos sin vendedor los atiende el SUPERADMIN
+  const isMine = isSellerRole(user?.role) && (product.sellerId ? product.sellerId === user.id : user.role === 'SUPERADMIN');
 
   const processedImages = buildGalleryImages(product.images);
 
@@ -326,6 +331,7 @@ const Product = () => {
 
             {/* Actions */}
             <div className="flex flex-col gap-3 pt-4 border-t border-dark-200 dark:border-dark-800">
+              {!isMine && <Button variant="outline" to={`/messages?product=${product.id}`} icon={<FiMessageCircle />}>Preguntar al vendedor</Button>}
               <div className="flex items-center gap-4">
                 <button
                   type="button"

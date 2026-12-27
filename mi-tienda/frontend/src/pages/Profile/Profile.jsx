@@ -13,7 +13,7 @@ import { orderService } from '../../services/api';
 import { formatDate } from '../../utils/orders';
 import { isStrongPassword } from '../../utils/password';
 import { formatPrice } from '../../utils/pricing';
-import { ROLES, getRoleLabel } from '../../utils/roles';
+import { getRoleLabel } from '../../utils/roles';
 import AddressesTab from './AddressesTab';
 
 const ProfileTab = () => {
@@ -124,7 +124,7 @@ const WishlistTab = () => {
 const emptyPasswords = { currentPassword: '', newPassword: '', confirm: '' };
 
 const SecurityTab = () => {
-  const { user, changePassword, switchRole } = useAuth();
+  const { changePassword } = useAuth();
   const [form, setForm] = useState(emptyPasswords);
   const [saving, setSaving] = useState(false);
 
@@ -141,12 +141,6 @@ const SecurityTab = () => {
     toast.success('Contraseña actualizada. Cerramos tus otras sesiones.');
   };
 
-  const handleRole = async (e) => {
-    const result = await switchRole(e.target.value);
-    if (result.success) toast.success(`Ahora usas el rol ${getRoleLabel(result.user.role)}`);
-    else toast.error(result.error);
-  };
-
   return (
     <div className="space-y-12 max-w-md">
       <form onSubmit={handleSubmit} className="space-y-5">
@@ -161,18 +155,6 @@ const SecurityTab = () => {
           Cambiar contraseña
         </Button>
       </form>
-
-      {user.canSwitchRole && (
-        <div>
-          <h2 className="heading-3 mb-2">Probar con otro rol</h2>
-          <p className="muted mb-4">Mira la tienda con los permisos de otro rol. Puedes volver al tuyo desde aquí.</p>
-          <select aria-label="Rol activo" className="input" value={user.role} onChange={handleRole}>
-            {ROLES.map((role) => (
-              <option key={role} value={role}>{getRoleLabel(role)}</option>
-            ))}
-          </select>
-        </div>
-      )}
     </div>
   );
 };

@@ -1,6 +1,13 @@
 # Historial de cambios
 
-## Sin publicar (rama `panel-administracion`)
+## Sin publicar
+
+### Cambiado
+- Precios en pesos colombianos (COP), sin centavos: la API rechaza precios con decimales.
+- IVA del 19 % (antes 16 %), envío de $15.000 y gratis si el subtotal supera $200.000.
+- Fechas y números con formato de Colombia.
+
+## 26 de diciembre de 2026: panel, direcciones y Google (`2d40c57`)
 
 ### Añadido
 - Panel de administración con métricas, pedidos, productos y usuarios, y `GET /api/stats`.

@@ -302,7 +302,7 @@ const Product = () => {
                   </>
                 )}
               </div>
-              <p className="text-sm muted mt-1">Más IVA (16%)</p>
+              <p className="text-sm muted mt-1">Más IVA (19%)</p>
             </div>
 
             <p className="text-lg leading-relaxed max-w-prose whitespace-pre-line">{product.description}</p>

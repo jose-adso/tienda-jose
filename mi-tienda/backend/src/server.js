@@ -64,7 +64,7 @@ const initializeDatabase = async () => {
     await ensureDefaultRBAC({
       adminEmail,
       adminPassword,
-      adminName: process.env.ADMIN_NAME || 'joserojas',
+      adminName: process.env.ADMIN_NAME,
     });
 
     logger.info('Inicialización completada');

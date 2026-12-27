@@ -25,7 +25,7 @@ npm run dev
 - Panel: http://localhost:5173/admin
 - API: http://localhost:3000/api
 
-El superadministrador se crea al arrancar, con `ADMIN_EMAIL` y `ADMIN_PASSWORD`. Las demás cuentas se crean desde la web, con rol USUARIO.
+El superadministrador se crea al arrancar, con `ADMIN_EMAIL` y `ADMIN_PASSWORD`. Puedes anotar esos datos en `README.local.md`, que Git ignora; nunca en este archivo. Las demás cuentas se crean desde la web, con rol USUARIO.
 
 Para ver el panel con ventas ficticias, en `mi-tienda/backend`: `npm run db:demo`. Se borran con `npm run db:demo -- --clean`.
 

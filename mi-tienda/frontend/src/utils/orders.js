@@ -15,4 +15,4 @@ export const PAYMENT_METHODS = {
 };
 
 export const formatDate = (date) =>
-  new Date(date).toLocaleDateString('es-MX', { day: 'numeric', month: 'long', year: 'numeric' });
+  new Date(date).toLocaleDateString('es-CO', { day: 'numeric', month: 'long', year: 'numeric' });

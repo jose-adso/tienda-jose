@@ -73,8 +73,8 @@ test('pedido: total calculado en servidor, stock descontado y devuelto una vez',
   const created = await order(token, [{ productId: product.id, quantity: 1 }, { productId: product.id, quantity: 2 }]);
   assert.equal(created.status, 201);
   const { id, subtotal, tax, shipping, total, items, shippingAddress } = created.data.order;
-  assert.deepEqual([subtotal, tax, shipping, total], [300.3, 48.05, 99, 447.35]);
-  assert.equal(items[0].price, 100.1);
+  assert.deepEqual([subtotal, tax, shipping, total], [180015, 34203, 15000, 229218]);
+  assert.equal(items[0].price, 60005);
   assert.deepEqual(items[0].product.images, ['/uploads/a.png']);
   assert.equal(shippingAddress.city, 'Medellín');
   assert.equal(await stock(), initial - 3);

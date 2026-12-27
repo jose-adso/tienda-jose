@@ -138,7 +138,7 @@ test('productos: ciclo completo con imagen, y al borrar desaparece el archivo', 
   const files = images.map((url) => `public${url}`);
   assert.ok(files.every((file) => existsSync(file)));
 
-  const body = { name: 'Bota', slug: 'bota', description: 'Bota de piel negra', price: 900, comparePrice: 1000, sku: 'B-1', stock: 3, images, categoryId: category.id };
+  const body = { name: 'Bota', slug: 'bota', description: 'Bota de piel negra', price: 90000, comparePrice: 100000, sku: 'B-1', stock: 3, images, categoryId: category.id };
   const created = await api('POST', '/products', { token: admin, body });
   assert.equal(created.status, 201);
   assert.deepEqual(created.data.product.images, images);
@@ -147,7 +147,7 @@ test('productos: ciclo completo con imagen, y al borrar desaparece el archivo', 
   assert.equal((await api('POST', '/products', { token: admin, body })).status, 409);
   assert.equal((await api('POST', '/products', { token: admin, body: { ...body, slug: 'bota-2' } })).status, 409); // SKU repetido
   assert.equal((await api('POST', '/products', { token: admin, body: { ...body, slug: 'bota-3', sku: 'B-3', categoryId: 'no' } })).status, 404);
-  for (const bad of [{ price: -1 }, { stock: 1.5 }, { slug: 'Con Espacios' }, { images: ['javascript:alert(1)'] }, { description: 'corta' }]) {
+  for (const bad of [{ price: -1 }, { price: 900.5 }, { stock: 1.5 }, { slug: 'Con Espacios' }, { images: ['javascript:alert(1)'] }, { description: 'corta' }]) {
     assert.equal((await api('POST', '/products', { token: admin, body: { ...body, slug: 'otra', sku: 'B-9', ...bad } })).status, 400, JSON.stringify(bad));
   }
 
@@ -157,8 +157,8 @@ test('productos: ciclo completo con imagen, y al borrar desaparece el archivo', 
   const names = async (query) => (await api('GET', `/products?${query}`)).data.products.map((item) => item.slug);
   assert.deepEqual(await names('sortBy=price&order=asc'), ['nike-air', 'bota']);
   assert.deepEqual(await names('sortBy=name&order=asc'), ['bota', 'nike-air']);
-  assert.deepEqual(await names('minPrice=500'), ['bota']);
-  assert.deepEqual(await names('maxPrice=500'), ['nike-air']);
+  assert.deepEqual(await names('minPrice=70000'), ['bota']);
+  assert.deepEqual(await names('maxPrice=70000'), ['nike-air']);
   assert.deepEqual(await names('category=no-existe'), []);
   assert.equal((await api('GET', '/products?limit=1')).data.pagination.totalPages, 2);
 

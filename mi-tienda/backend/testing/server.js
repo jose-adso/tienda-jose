@@ -57,7 +57,7 @@ export const startServer = async (env = {}) => {
 
   const category = await prisma.category.create({ data: { name: 'Calzado', slug: 'calzado' } });
   const product = await prisma.product.create({
-    data: { name: 'Nike Air', slug: 'nike-air', description: 'Tenis de prueba', price: 100.1, stock: 10, images: '["/uploads/a.png"]', categoryId: category.id },
+    data: { name: 'Nike Air', slug: 'nike-air', description: 'Tenis de prueba', price: 60005, stock: 10, images: '["/uploads/a.png"]', categoryId: category.id },
   });
 
   const order = (token, items = [{ productId: product.id, quantity: 1 }], extra = {}) =>

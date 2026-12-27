@@ -289,10 +289,10 @@ const ProductForm = ({ product, categories, onSubmit, onClose, onCategoryCreated
                 label="Precio"
                 name="price"
                 type="number"
-                step="0.01"
+                step="1"
                 value={formData.price}
                 onChange={handleChange}
-                placeholder="0.00"
+                placeholder="0"
                 error={errors.price}
                 required
               />
@@ -302,10 +302,10 @@ const ProductForm = ({ product, categories, onSubmit, onClose, onCategoryCreated
                 label="Precio Comparativo (Opcional)"
                 name="comparePrice"
                 type="number"
-                step="0.01"
+                step="1"
                 value={formData.comparePrice}
                 onChange={handleChange}
-                placeholder="0.00"
+                placeholder="0"
                 error={errors.comparePrice}
               />
 

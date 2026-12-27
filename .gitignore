@@ -73,3 +73,6 @@ ssl/
 *.db
 *.db-journal
 .env
+
+# Credenciales locales
+README.local.md

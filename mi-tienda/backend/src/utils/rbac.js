@@ -4,12 +4,12 @@ import { logger } from './logger.js';
 
 const DEFAULT_COMPANY_SLUG = 'tienda-demo';
 const DEFAULT_COMPANY_NAME = 'Tienda Demo';
-const DEFAULT_ADMIN_NAME = 'joserojas';
+const DEFAULT_ADMIN_NAME = 'Administrador';
 
 const normalizeRoleName = (value) => value?.toUpperCase().replace(/-/g, '_');
 const normalizeRoleSlug = (value) => value?.toLowerCase().replace(/_/g, '-');
 
-export const ensureDefaultRBAC = async ({ adminEmail, adminPassword, adminName = process.env.ADMIN_NAME || DEFAULT_ADMIN_NAME } = {}) => {
+export const ensureDefaultRBAC = async ({ adminEmail, adminPassword, adminName = process.env.ADMIN_NAME } = {}) => {
   try {
     const company = await prisma.company.upsert({
       where: { slug: DEFAULT_COMPANY_SLUG },

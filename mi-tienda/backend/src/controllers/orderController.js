@@ -19,7 +19,10 @@ const orderInclude = {
 };
 
 const httpError = (status, message) => Object.assign(new Error(message), { status });
-const roundMoney = (amount) => Math.round(amount * 100) / 100;
+// Pesos colombianos (COP), siempre sin centavos. frontend/src/utils/pricing.js repite estas reglas
+const TAX_RATE = 0.19;
+const SHIPPING_COST = 15000;
+const FREE_SHIPPING_OVER = 200000;
 
 // Cambia el estado y devuelve el stock una sola vez, aunque lleguen dos cancelaciones a la vez
 const cancelAndRestock = (order) =>
@@ -139,9 +142,9 @@ export const createOrder = async (req, res, next) => {
         orderItems.push({ productId, quantity, price: product.price });
       }
 
-      const subtotal = roundMoney(orderItems.reduce((sum, item) => sum + item.price * item.quantity, 0));
-      const tax = roundMoney(subtotal * 0.16); // 16% IVA
-      const shipping = subtotal > 1000 ? 0 : 99; // Envío gratis sobre $1000
+      const subtotal = orderItems.reduce((sum, item) => sum + item.price * item.quantity, 0);
+      const tax = Math.round(subtotal * TAX_RATE);
+      const shipping = subtotal > FREE_SHIPPING_OVER ? 0 : SHIPPING_COST;
 
       return tx.order.create({
         data: {
@@ -151,7 +154,7 @@ export const createOrder = async (req, res, next) => {
           subtotal,
           tax,
           shipping,
-          total: roundMoney(subtotal + tax + shipping),
+          total: subtotal + tax + shipping,
           shippingAddress: JSON.stringify(shippingAddress),
           billingAddress: JSON.stringify(billingAddress || shippingAddress),
           paymentMethod,

@@ -2,7 +2,7 @@
 
 ## Decisiones del negocio
 
-1. **Moneda, IVA y envío para Colombia.** Las direcciones ya son colombianas, pero los precios siguen en pesos mexicanos (MXN), con IVA del 16 %, envío de $99 y envío gratis desde $1,000. Hay que definir COP, IVA, tarifas y precios. Se cambia en `backend/src/controllers/orderController.js` y `frontend/src/utils/pricing.js`.
+1. **Precios, IVA y envío definitivos.** Los precios de ejemplo, el envío ($15.000) y el envío gratis (desde $200.000) son provisionales. El IVA es el general del 19 % y se suma al pagar; falta confirmar con contabilidad la tarifa de cada producto y si el precio publicado debe incluirlo ya. Se cambia en `backend/src/controllers/orderController.js` y `frontend/src/utils/pricing.js`.
 2. **Qué puede hacer VENDEDOR.** Tiene permisos definidos, pero sin efecto. O se le abren productos y pedidos, o se elimina el rol.
 3. **USUARIO y CLIENTE son equivalentes.** Se puede dejar solo uno.
 4. **Imágenes en Git.** `mi-tienda/backend/public/uploads` contiene capturas de pantalla personales versionadas en un repositorio público.
@@ -31,7 +31,6 @@
 - `npm audit` avisa de `minimatch`, que solo usa `nodemon` en desarrollo; aún no hay corrección.
 - El registro revela si un email ya existe.
 - El carrito y los favoritos viven en el navegador, no en la cuenta.
-- Los importes se guardan como decimales (`Float`), redondeados a dos cifras.
 - Las métricas se calculan en memoria: con decenas de miles de pedidos conviene pasarlas a SQL.
 - Una imagen subida cuyo producto no llega a guardarse queda huérfana en `uploads`.
 - `asyncHandler`, `authorizeRoleChange`, `useCart.js` y `useDebounce.js` no se usan.

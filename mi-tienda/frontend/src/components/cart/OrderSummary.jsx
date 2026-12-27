@@ -23,7 +23,7 @@ const OrderSummary = ({ subtotal, shipping, tax, total, showShippingHint = false
     <dl className="space-y-2">
       <Row label="Subtotal" value={formatPrice(subtotal)} />
       <Row label="Envío" value={shipping === 0 ? 'Gratis' : formatPrice(shipping)} />
-      <Row label="IVA (16%)" value={formatPrice(tax)} />
+      <Row label="IVA (19%)" value={formatPrice(tax)} />
       <div className="flex justify-between gap-4 pt-3 border-t text-lg font-bold">
         <dt>Total</dt>
         <dd className="tabular-nums">{formatPrice(total)}</dd>

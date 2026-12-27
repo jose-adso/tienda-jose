@@ -37,8 +37,8 @@ if (!process.argv.includes('--clean')) {
       const product = pick(products);
       const quantity = 1 + Math.floor(Math.random() * 2);
       const subtotal = product.price * quantity;
-      const tax = Math.round(subtotal * 16) / 100;
-      const shipping = subtotal > 1000 ? 0 : 99;
+      const tax = Math.round(subtotal * 0.19);
+      const shipping = subtotal > 200000 ? 0 : 15000;
       const address = JSON.stringify({
         name: user.name, address: 'Calle de ejemplo 123',
         department: 'Antioquia', city: 'Medellín',

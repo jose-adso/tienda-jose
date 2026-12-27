@@ -80,7 +80,7 @@ export const startStack = async () => {
     }
     const context = await browser.newContext({
       baseURL: WEB,
-      locale: 'es-MX',
+      locale: 'es-CO',
       viewport: options.viewport ?? { width: 1280, height: 800 },
       storageState: { cookies: [], origins: [{ origin: WEB, localStorage }] },
     });

@@ -20,16 +20,15 @@ const listDays = (now, count, offset = 0) => {
     new Date(today - (offset + count - 1 - i) * DAY).toISOString().slice(0, 10));
 };
 
-const round = (amount) => Math.round(amount * 100) / 100;
 
 const summarize = (orders, customers, days) => {
   const range = new Set(days);
   const inRange = orders.filter((order) => range.has(order.day));
-  const sales = round(inRange.reduce((sum, order) => sum + order.total, 0));
+  const sales = inRange.reduce((sum, order) => sum + order.total, 0);
   return {
     sales,
     orders: inRange.length,
-    averageOrder: inRange.length ? round(sales / inRange.length) : 0,
+    averageOrder: inRange.length ? Math.round(sales / inRange.length) : 0,
     newCustomers: customers.filter((day) => range.has(day)).length,
   };
 };
@@ -39,7 +38,7 @@ const rankProducts = (orders) => {
   for (const { productId, quantity, price, product } of orders.flatMap((order) => order.items)) {
     const entry = products.get(productId) ?? { id: productId, name: product.name, slug: product.slug, units: 0, sales: 0 };
     entry.units += quantity;
-    entry.sales = round(entry.sales + price * quantity);
+    entry.sales = entry.sales + price * quantity;
     products.set(productId, entry);
   }
   return [...products.values()].sort((a, b) => b.sales - a.sales).slice(0, 5);
@@ -81,7 +80,7 @@ export const getStats = async (days, now = new Date()) => {
   for (const order of orders) {
     const entry = daily.get(order.day);
     if (!entry) continue;
-    entry.sales = round(entry.sales + order.total);
+    entry.sales = entry.sales + order.total;
     entry.orders += 1;
   }
 

@@ -48,6 +48,8 @@ Cada persona gestiona solo las suyas. La primera es la predeterminada, y siempre
 
 ## Productos
 
+Los importes son pesos colombianos (COP) enteros: `price` y `comparePrice` no admiten centavos.
+
 | Ruta | Acceso | Descripción |
 |---|---|---|
 | `GET /api/products` | público | Filtros: `category` (slug), `minPrice`, `maxPrice`, `search`, `sortBy` (`price`, `name`, `createdAt`), `order` (`asc`, `desc`) |
@@ -78,7 +80,7 @@ Cada persona gestiona solo las suyas. La primera es la predeterminada, y siempre
 | `GET /api/orders/all` | admin | Filtros `status`, `userId`, `search` (número, nombre o email) |
 | `PATCH /api/orders/:id/status` | admin | `PENDING`, `PROCESSING`, `SHIPPED`, `DELIVERED`, `CANCELLED` |
 
-El servidor fija precios, IVA (16 %) y envío ($99, gratis si el subtotal supera $1,000): lo que mande el navegador no cuenta. Cancelar devuelve el stock una sola vez y no se puede deshacer.
+El servidor fija precios, IVA (19 %) y envío ($15.000, gratis si el subtotal supera $200.000): lo que mande el navegador no cuenta. Cancelar devuelve el stock una sola vez y no se puede deshacer.
 
 ## Usuarios
 

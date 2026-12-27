@@ -118,9 +118,9 @@ export const userUpdateValidations = [
 const productOptionalFields = [
   body('comparePrice')
     .optional({ values: 'null' })
-    .isFloat({ min: 0 })
-    .withMessage('El precio comparativo debe ser un número positivo')
-    .toFloat(),
+    .isInt({ min: 0 })
+    .withMessage('El precio comparativo debe ser un número entero de pesos, sin centavos')
+    .toInt(),
   body('stock')
     .optional()
     .isInt({ min: 0 })
@@ -157,9 +157,9 @@ export const productValidations = [
     .isLength({ min: 10 })
     .withMessage('La descripción debe tener al menos 10 caracteres'),
   body('price')
-    .isFloat({ min: 0 })
-    .withMessage('El precio debe ser un número positivo')
-    .toFloat(),
+    .isInt({ min: 0 })
+    .withMessage('El precio debe ser un número entero de pesos, sin centavos')
+    .toInt(),
   body('categoryId')
     .isString()
     .notEmpty()
@@ -186,9 +186,9 @@ export const productUpdateValidations = [
     .withMessage('La descripción debe tener al menos 10 caracteres'),
   body('price')
     .optional()
-    .isFloat({ min: 0 })
-    .withMessage('El precio debe ser un número positivo')
-    .toFloat(),
+    .isInt({ min: 0 })
+    .withMessage('El precio debe ser un número entero de pesos, sin centavos')
+    .toInt(),
   body('categoryId')
     .optional()
     .isString()

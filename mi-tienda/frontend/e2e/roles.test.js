@@ -25,14 +25,14 @@ const addToCart = async (page, slug) => {
   await page.getByRole('button', { name: 'Agregar al carrito' }).click();
   await page.locator('header button[aria-label^="Abrir carrito"]:not([aria-label*=" 0 "])').waitFor();
 };
-const amount = (text) => Number(text.replace(/[^0-9.]/g, ''));
+const amount = (text) => Number(text.replace(/[^0-9]/g, ''));
 
 describe('recorridos por rol', { concurrency: 3 }, () => {
   it('visitante: explora, filtra y llena el carrito, pero debe identificarse para comprar', async (t) => {
     const page = await stack.openPage(t);
     await page.goto('/shop?sort=price-asc');
     await page.locator('article').first().waitFor();
-    const prices = await page.$$eval('article p > .font-bold', (nodes) => nodes.map((node) => Number(node.textContent.replace(/[^0-9.]/g, ''))));
+    const prices = await page.$$eval('article p > .font-bold', (nodes) => nodes.map((node) => Number(node.textContent.replace(/[^0-9]/g, ''))));
     assert.deepEqual(prices, [...prices].sort((a, b) => a - b));
     await page.fill('header input[type=search]', 'NIKE');
     await page.keyboard.press('Enter');
@@ -64,7 +64,7 @@ describe('recorridos por rol', { concurrency: 3 }, () => {
     const chosen = page.locator('label:has(input[name=addressId]:checked)');
     await chosen.filter({ hasText: ADDRESS.address }).waitFor();
     assert.match(await chosen.textContent(), /Ana Ruiz.*Predeterminada/);
-    const shown = amount(await page.locator('main dd, main span').filter({ hasText: /^\$[\d,.]+$/ }).last().textContent());
+    const shown = amount(await page.locator('main dd, main span').filter({ hasText: /^\$\s?[\d.]+$/ }).last().textContent());
     await page.getByRole('button', { name: 'Confirmar pedido' }).click();
     await page.waitForURL(/orders\//);
     await page.getByText('Recibimos tu pedido').waitFor();
@@ -203,7 +203,7 @@ describe('recorridos por rol', { concurrency: 3 }, () => {
     await form.locator('[name=name]').fill('Cinturón Piel');
     assert.equal(await form.locator('[name=slug]').inputValue(), 'cinturon-piel');
     await form.locator('[name=sku]').fill('CIN-1');
-    await form.locator('[name=price]').fill('300');
+    await form.locator('[name=price]').fill('300000');
     await form.locator('[name=stock]').fill('2');
     await form.locator('[name=categoryId]').selectOption({ label: 'Accesorios' });
     await form.locator('textarea[name=description]').fill('Cinturón de piel negro');

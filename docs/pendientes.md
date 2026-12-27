@@ -5,7 +5,7 @@
 1. **Precios, IVA y envío definitivos.** Los precios de ejemplo, el envío ($15.000) y el envío gratis (desde $200.000) son provisionales. El IVA es el general del 19 % y se suma al pagar; falta confirmar con contabilidad la tarifa de cada producto y si el precio publicado debe incluirlo ya. Se cambia en `backend/src/controllers/orderController.js` y `frontend/src/utils/pricing.js`.
 2. **Cobro y envío con varios vendedores.** El cliente hace un solo pago y paga un solo envío aunque compre a varios. Falta decidir cómo se reparten.
 3. **USUARIO y CLIENTE son equivalentes.** Se puede dejar solo uno.
-4. **Imágenes en Git.** `mi-tienda/backend/public/uploads` contiene capturas de pantalla personales versionadas en un repositorio público.
+4. **Historial de Git.** Se retiraron las capturas de pantalla de `uploads`, pero siguen en commits antiguos. Hay que cambiar las contraseñas que mostraban y decidir si se reescribe el historial.
 
 ## Antes de publicar
 

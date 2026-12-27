@@ -76,3 +76,6 @@ ssl/
 
 # Credenciales locales
 README.local.md
+
+# Imágenes subidas desde la tienda: son datos, no código
+mi-tienda/backend/public/uploads/
